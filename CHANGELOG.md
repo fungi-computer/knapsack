@@ -1,5 +1,14 @@
 # @fungi.computer/knapsack
 
+## 0.4.42
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/whistle@0.3.1
+  - @fungi.computer/forage@0.6.5
+  - @fungi.computer/mycelium@0.5.11
+
 ## 0.4.41
 
 ### Patch Changes
