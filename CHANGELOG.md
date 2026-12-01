@@ -1,5 +1,12 @@
 # @fungi.computer/knapsack
 
+## 0.4.43
+
+### Patch Changes
+
+- @fungi.computer/forage@0.6.6
+  - @fungi.computer/mycelium@0.5.12
+
 ## 0.4.42
 
 ### Patch Changes
