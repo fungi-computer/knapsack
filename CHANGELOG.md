@@ -1,5 +1,12 @@
 # @fungi.computer/knapsack
 
+## 0.4.60
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/whistle@0.4.1
+
 ## 0.4.59
 
 ### Patch Changes
