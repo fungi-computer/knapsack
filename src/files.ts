@@ -1,3 +1,4 @@
+import { filesEditFailureSchema } from "./files-edit.js";
 import { nanoid } from "@fungi.computer/cairn";
 import {
   MAX_EXECUTION_IMAGES,
@@ -132,26 +133,6 @@ const editSuccessSchema = z.lazy(() =>
     unifiedPatchAddedLines: z.number().int().nonnegative(),
     unifiedPatchRemovedLines: z.number().int().nonnegative(),
     unifiedPatchTruncated: z.boolean(),
-  }),
-);
-/** Structured edit refusal, including its reason and affected path. */
-export const filesEditFailureSchema = z.lazy(() =>
-  z.strictObject({
-    status: z.literal("failed"),
-    error: z.strictObject({
-      kind: z.enum([
-        "not-found",
-        "ambiguous",
-        "file-too-large",
-        "partial-character",
-        "not-text",
-        "unchanged",
-        "conflict",
-        "read-only",
-      ]),
-      path: pathSchema,
-      message: z.string(),
-    }),
   }),
 );
 /** Successful edit metadata or a typed edit refusal. */

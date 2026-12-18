@@ -3,6 +3,8 @@
     "package/LICENSE",
     "package/LICENSE.codex",
     "package/README.md",
+    "package/dist/files-edit.d.ts",
+    "package/dist/files-edit.js",
     "package/dist/files-patch.d.ts",
     "package/dist/files-patch.js",
     "package/dist/files-read-codec.d.ts",

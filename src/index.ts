@@ -318,9 +318,9 @@ export {
   type McpServersConnectionOptions,
 } from "./mcp.js";
 
+export { filesEditFailureSchema } from "./files-edit.js";
 export {
   FilesEditError,
-  filesEditFailureSchema,
   type FilesEditErrorReason,
   type FilesConnectionOptions,
   type FilesPort,

@@ -1,5 +1,21 @@
 # @fungi.computer/knapsack
 
+## 0.4.69
+
+### Patch Changes
+
+- Changes since 0.4.68:
+
+  - fix(packages): resync Mule and Knapsack packed-file inventories after the
+    failure entry
+  - fix(knapsack): sync published file edit and Computer Contract references
+  - fix(parakeet): keep provider runtime out of browser failure displays
+
+- Updated dependencies
+  - @fungi.computer/mule@0.4.8
+  - @fungi.computer/mycelium@0.6.18
+  - @fungi.computer/forage@0.8.15
+
 ## 0.4.68
 
 ### Patch Changes

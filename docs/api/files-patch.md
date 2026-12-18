@@ -32,8 +32,8 @@ Browser-safe patch contracts shared by native Files tools and Computer HTTP.
 ```ts
 const patchOutputSchema: ZodLazy<ZodUnion<readonly [ZodObject<{
   status: ZodEnum<{
-     completed: "completed";
      failed: "failed";
+     completed: "completed";
      cancelled: "cancelled";
   }>;
   exitCode: ZodNumber;
@@ -46,8 +46,8 @@ const patchOutputSchema: ZodLazy<ZodUnion<readonly [ZodObject<{
   }, $strict>>]>;
 }, $strict>, ZodObject<{
   status: ZodEnum<{
-     completed: "completed";
      failed: "failed";
+     completed: "completed";
      cancelled: "cancelled";
   }>;
   exitCode: ZodNumber;

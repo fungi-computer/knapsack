@@ -464,6 +464,32 @@ them through Whistle over the transport this connection serves.
 
 ## Variables
 
+### filesEditFailureSchema
+
+```ts
+const filesEditFailureSchema: ZodLazy<ZodObject<{
+  status: ZodLiteral<"failed">;
+  error: ZodObject<{
+     kind: ZodEnum<{
+        not-found: "not-found";
+        ambiguous: "ambiguous";
+        file-too-large: "file-too-large";
+        partial-character: "partial-character";
+        not-text: "not-text";
+        unchanged: "unchanged";
+        conflict: "conflict";
+        read-only: "read-only";
+     }>;
+     path: ZodLazy<ZodString>;
+     message: ZodString;
+  }, $strict>;
+}, $strict>>;
+```
+
+Structured edit refusal, including its reason and affected path.
+
+---
+
 ### listInputSchema
 
 ```ts
@@ -584,32 +610,6 @@ Text replacement request decoded before the captured Files port is called.
 
 ---
 
-### filesEditFailureSchema
-
-```ts
-const filesEditFailureSchema: ZodLazy<ZodObject<{
-  status: ZodLiteral<"failed">;
-  error: ZodObject<{
-     kind: ZodEnum<{
-        not-found: "not-found";
-        ambiguous: "ambiguous";
-        file-too-large: "file-too-large";
-        partial-character: "partial-character";
-        unchanged: "unchanged";
-        not-text: "not-text";
-        conflict: "conflict";
-        read-only: "read-only";
-     }>;
-     path: ZodLazy<ZodString>;
-     message: ZodString;
-  }, $strict>;
-}, $strict>>;
-```
-
-Structured edit refusal, including its reason and affected path.
-
----
-
 ### editOutputSchema
 
 ```ts
@@ -631,8 +631,8 @@ const editOutputSchema: ZodUnion<readonly [ZodLazy<ZodObject<{
         ambiguous: "ambiguous";
         file-too-large: "file-too-large";
         partial-character: "partial-character";
-        unchanged: "unchanged";
         not-text: "not-text";
+        unchanged: "unchanged";
         conflict: "conflict";
         read-only: "read-only";
      }>;
@@ -671,6 +671,22 @@ function edit(
   context,
 ): Promise<
   | {
+      status: "failed";
+      error: {
+        kind:
+          | "not-found"
+          | "ambiguous"
+          | "file-too-large"
+          | "partial-character"
+          | "not-text"
+          | "unchanged"
+          | "conflict"
+          | "read-only";
+        path: string;
+        message: string;
+      };
+    }
+  | {
       path: string;
       bytes: number;
       diff: string;
@@ -680,22 +696,6 @@ function edit(
       unifiedPatchAddedLines: number;
       unifiedPatchRemovedLines: number;
       unifiedPatchTruncated: boolean;
-    }
-  | {
-      status: "failed";
-      error: {
-        kind:
-          | "not-found"
-          | "ambiguous"
-          | "file-too-large"
-          | "partial-character"
-          | "unchanged"
-          | "not-text"
-          | "conflict"
-          | "read-only";
-        path: string;
-        message: string;
-      };
     }
 >;
 ```
@@ -716,14 +716,13 @@ captured FilesPort.
 
 #### Returns
 
-`Promise`\< \| \{ `path`: `string`; `bytes`: `number`; `diff`: `string`;
+`Promise`\< \| \{ `status`: `"failed"`; `error`: \{ `kind`: \| `"not-found"` \|
+`"ambiguous"` \| `"file-too-large"` \| `"partial-character"` \| `"not-text"` \|
+`"unchanged"` \| `"conflict"` \| `"read-only"`; `path`: `string`; `message`:
+`string`; \}; \} \| \{ `path`: `string`; `bytes`: `number`; `diff`: `string`;
 `firstChangedLine`: `number` \| `null`; `unifiedPatch`: `string` \| `null`;
 `unifiedPatchBytes`: `number`; `unifiedPatchAddedLines`: `number`;
-`unifiedPatchRemovedLines`: `number`; `unifiedPatchTruncated`: `boolean`; \} \|
-\{ `status`: `"failed"`; `error`: \{ `kind`: \| `"not-found"` \| `"ambiguous"`
-\| `"file-too-large"` \| `"partial-character"` \| `"unchanged"` \| `"not-text"`
-\| `"conflict"` \| `"read-only"`; `path`: `string`; `message`: `string`; \};
-\}\>
+`unifiedPatchRemovedLines`: `number`; `unifiedPatchTruncated`: `boolean`; \}\>
 
 ---
 
