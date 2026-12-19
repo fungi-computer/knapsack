@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/knapsack",
-  "version": "0.4.73",
+  "version": "0.4.74",
   "author": "Levi <levi@technomancy.dev>",
   "description": "Agent tool connections projected into Mycelium capability sources",
   "type": "module",
@@ -56,9 +56,9 @@
   },
   "dependencies": {
     "@fungi.computer/cairn": "0.1.1",
-    "@fungi.computer/forage": "0.8.18",
+    "@fungi.computer/forage": "0.8.19",
     "@fungi.computer/mule": "0.4.9",
-    "@fungi.computer/mycelium": "0.6.22",
+    "@fungi.computer/mycelium": "0.6.23",
     "@fungi.computer/whistle": "0.4.1",
     "@modelcontextprotocol/client": "2.0.0",
     "diff": "8.0.4",
