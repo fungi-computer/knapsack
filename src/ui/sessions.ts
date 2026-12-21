@@ -8,7 +8,7 @@ export type BrowserHost = Readonly<{
   fetch: (request: Request) => Promise<Response>;
 }>;
 type SessionBrowserHost = {
-  host: BrowserHost;
+  host: Promise<BrowserHost>;
   activeRuns: number;
   browserConnections: number;
   connections: Set<() => Promise<void>>;
@@ -25,7 +25,7 @@ export class BrowserSessions {
   private closed = false;
   private readonly hosts = new Map<string, SessionBrowserHost>();
   constructor(
-    private readonly open: (sessionId: string) => BrowserHost,
+    private readonly open: (sessionId: string) => Promise<BrowserHost>,
     private readonly hasSession: (sessionId: string) => Promise<boolean>,
   ) {}
   /** End every browser stream and refuse later requests and run leases. */
@@ -68,8 +68,12 @@ export class BrowserSessions {
     }
     const target = new URL(request.url);
     target.pathname = `/browser/${route}`;
-    if (route !== "events")
-      return entry.host.fetch(new Request(target, request));
+    if (route !== "events") {
+      const host = await entry.host;
+      if (generation !== this.generation)
+        return new Response(null, { status: 404 });
+      return host.fetch(new Request(target, request));
+    }
     return this.openEvents(
       new Request(target, request),
       sessionId,
@@ -87,7 +91,12 @@ export class BrowserSessions {
   ): Promise<Response> {
     entry.browserConnections += 1;
     try {
-      const response = await entry.host.fetch(request);
+      const host = await entry.host;
+      if (generation !== this.generation) {
+        this.releaseBrowserConnection(sessionId, entry);
+        return new Response(null, { status: 404 });
+      }
+      const response = await host.fetch(request);
       if (generation !== this.generation) {
         // The maintained transport may finish opening after teardown. Its
         // late scope belongs to the old generation and must never escape.
@@ -116,20 +125,27 @@ export class BrowserSessions {
     return entry;
   }
 
-  acquire(sessionId: string): BrowserLease {
+  async acquire(sessionId: string): Promise<BrowserLease> {
     if (this.closed) throw new Error("Browser host is closed");
+    const generation = this.generation;
     const entry = this.hosts.get(sessionId) ?? this.createHost(sessionId);
     entry.activeRuns += 1;
     let released = false;
-    return {
-      modules: entry.host.modules,
-      release: () => {
-        if (released) return;
-        released = true;
-        entry.activeRuns -= 1;
-        this.releaseIdleHost(sessionId, entry);
-      },
+    const release = () => {
+      if (released) return;
+      released = true;
+      entry.activeRuns -= 1;
+      this.releaseIdleHost(sessionId, entry);
     };
+    try {
+      const host = await entry.host;
+      if (generation !== this.generation)
+        throw new Error("Browser host is closed");
+      return { modules: host.modules, release };
+    } catch (cause) {
+      release();
+      throw cause;
+    }
   }
 
   private releaseBrowserConnection(

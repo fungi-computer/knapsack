@@ -72,7 +72,19 @@ export const BrowserExecuteInputSchema = z.union([
   browserExecuteInputWithoutArgumentsSchema,
 ]);
 
+/** Agent form operations carry data only; the mounted App owns form state. */
+export const BrowserFormInputSchema = z.discriminatedUnion("operation", [
+  z.strictObject({ operation: z.literal("list") }),
+  z.strictObject({
+    operation: z.literal("set"),
+    command: commandKey,
+    values: z.record(z.string(), json),
+  }),
+  z.strictObject({ operation: z.literal("submit"), command: commandKey }),
+]);
+
 const BrowserRequestSchema = z.union([
+  z.strictObject({ type: z.literal("form"), input: BrowserFormInputSchema }),
   z.object({ type: z.literal("discover") }).strict(),
   browserExecuteInputWireSchema.extend({ type: z.literal("execute") }),
   browserExecuteInputWithoutArgumentsSchema.extend({
@@ -130,7 +142,24 @@ export const BrowserExecutionOutcomeSchema = z.union([
     })
     .strict(),
 ]);
+export const BrowserFormRowSchema = z.strictObject({
+  command: commandKey,
+  title: z.string(),
+  fields: schemaDocument,
+  availability: WhistleAvailabilitySchema,
+});
+export const BrowserFormOutcomeSchema = z.union([
+  z.strictObject({
+    status: z.literal("available"),
+    forms: z.array(BrowserFormRowSchema),
+  }),
+  BrowserExecutionOutcomeSchema,
+]);
 const BrowserWireResultSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("form"),
+    outcome: BrowserFormOutcomeSchema,
+  }),
   z.object({
     type: z.literal("discover"),
     commands: z.array(BrowserCommandRowSchema),

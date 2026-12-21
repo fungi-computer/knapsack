@@ -12,6 +12,7 @@ import {
 } from "eventsource";
 import {
   createWhistle,
+  WhistleAgentAuthority,
   WhistleActionError,
   type WhistleCommand,
   type WhistleExecutionInput,
@@ -184,6 +185,7 @@ describe("Knapsack.ui connected browser capability", () => {
         expected = { ...expected, action };
       }
       whistle.contribute({
+        agentAuthority: new WhistleAgentAuthority("automatic"),
         sourceId: "mounted-app",
         namespace: "form",
         scope: "selected-app",
@@ -235,6 +237,7 @@ describe("Knapsack.ui connected browser capability", () => {
     let executeCalls = 0;
     const whistle = createWhistle();
     whistle.contribute({
+      agentAuthority: new WhistleAgentAuthority("automatic"),
       sourceId: "demo-browser",
       namespace: "demo",
       commands: [
@@ -401,6 +404,7 @@ describe("Knapsack.ui connected browser capability", () => {
     let executeCalls = 0;
     const whistle = createWhistle();
     whistle.contribute({
+      agentAuthority: new WhistleAgentAuthority("automatic"),
       sourceId: "disconnect-browser",
       namespace: "demo",
       commands: [
@@ -499,6 +503,7 @@ describe("Knapsack.ui connected browser capability", () => {
     const releaseHandler = Effect.runSync(Deferred.make<undefined>());
     const whistle = createWhistle();
     whistle.contribute({
+      agentAuthority: new WhistleAgentAuthority("automatic"),
       sourceId: "held-browser",
       namespace: "demo",
       commands: [
@@ -798,6 +803,7 @@ describe("Knapsack.ui connected browser capability", () => {
     let visible = false;
     const whistle = createWhistle();
     whistle.contribute({
+      agentAuthority: new WhistleAgentAuthority("automatic"),
       sourceId: "mycelium-browser",
       namespace: "demo",
       commands: [
@@ -929,6 +935,7 @@ describe("Knapsack.ui connected browser capability", () => {
     ).toThrow();
     const whistle = createWhistle();
     whistle.contribute({
+      agentAuthority: new WhistleAgentAuthority("automatic"),
       sourceId: "wire-browser",
       namespace: "wire",
       commands: [
@@ -1319,3 +1326,145 @@ describe("Knapsack.ui connected browser capability", () => {
     }
   });
 });
+
+it("offers form operations through the same Session UI module", async () => {
+  const host = createUiHost();
+  const runtime = await Mycelium.make({
+    modules: host.modules,
+    sandbox: { execute: () => Promise.resolve(null) },
+  });
+  try {
+    const lease = await runtime.acquire();
+    try {
+      expect(lease.catalog.list({}).results.map(({ path }) => path)).toContain(
+        "ui.form",
+      );
+    } finally {
+      await lease.release();
+    }
+  } finally {
+    await runtime.close();
+  }
+});
+
+it("lists only Agent-exposed forms and sends set/submit through the claimed execution door", async () => {
+  const whistle = createWhistle();
+  const calls: unknown[] = [];
+  const form: WhistleCommand = {
+    id: "profile",
+    title: "Profile",
+    category: "Profile",
+    projections: { agent: {} },
+    action: {
+      inputSchema: {
+        "x-whistle-form": {
+          type: "object",
+          properties: { name: { type: "string" } },
+        },
+      },
+    },
+    handler: ({ arguments: input, origin }) => {
+      calls.push({ input, origin });
+      return { accepted: true };
+    },
+  };
+  const lease = whistle.contribute({
+    agentAuthority: new WhistleAgentAuthority("automatic"),
+    sourceId: "profile",
+    namespace: "app",
+    commands: [
+      form,
+      { ...form, id: "hidden", projections: { palette: {} } },
+      { ...form, id: "ordinary", action: {} },
+    ],
+  });
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const host = yield* make();
+        const connection = yield* host.connect();
+        const list = yield* requestThroughBrowser(host, connection, whistle, {
+          type: "form",
+          input: { operation: "list" },
+        });
+        expect(list).toMatchObject({
+          type: "form",
+          outcome: {
+            status: "available",
+            forms: [{ command: { namespace: "app", id: "profile" } }],
+          },
+        });
+        for (const id of ["hidden", "ordinary", "absent"]) {
+          expect(
+            yield* requestThroughBrowser(host, connection, whistle, {
+              type: "form",
+              input: { operation: "submit", command: { namespace: "app", id } },
+            }),
+          ).toEqual({ type: "form", outcome: { status: "missing" } });
+        }
+        yield* requestThroughBrowser(host, connection, whistle, {
+          type: "form",
+          input: {
+            operation: "set",
+            command: { namespace: "app", id: "profile" },
+            values: { name: "Levi" },
+          },
+        });
+        yield* requestThroughBrowser(host, connection, whistle, {
+          type: "form",
+          input: {
+            operation: "submit",
+            command: { namespace: "app", id: "profile" },
+          },
+        });
+        expect(calls).toEqual([
+          {
+            input: { operation: "set", values: { name: "Levi" } },
+            origin: "agent",
+          },
+          { input: { operation: "submit" }, origin: "agent" },
+        ]);
+        lease.dispose();
+        expect(
+          yield* requestThroughBrowser(host, connection, whistle, {
+            type: "form",
+            input: {
+              operation: "submit",
+              command: { namespace: "app", id: "profile" },
+            },
+          }),
+        ).toEqual({ type: "form", outcome: { status: "missing" } });
+      }),
+    ),
+  );
+  whistle.close();
+});
+
+it.each(["set", "submit"] as const)(
+  "a claimed form %s that disconnects has an indeterminate outcome",
+  async (operation) => {
+    const host = Effect.runSync(make());
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const scope = yield* Scope.make();
+        const connection = yield* host.connect().pipe(Scope.provide(scope));
+        const input =
+          operation === "set"
+            ? {
+                operation,
+                command: { namespace: "profile", id: "save" },
+                values: { name: "Levi" },
+              }
+            : { operation, command: { namespace: "profile", id: "save" } };
+        const pending = yield* Effect.forkChild(
+          host.request({ type: "form", input }),
+        );
+        const envelope = yield* connection.take;
+        yield* claimFor(host, connection, envelope.requestId);
+        yield* Scope.close(scope, Exit.void);
+        return yield* Fiber.await(pending);
+      }),
+    );
+    expect(failureFrom(result).code).toBe("browser_execution_indeterminate");
+  },
+);

@@ -220,3 +220,32 @@ in `src/patch-grammar.ts` carries its existing
 authority separate from connection projection and run the package and
 packed-consumer checks before proposing a change. Publication is a separate
 release decision.
+
+### Agent form tools
+
+The Session's existing `ui` module also exposes `ui.form`:
+
+```ts
+await ui.form({ operation: "list" });
+await ui.form({
+  operation: "set",
+  command: { namespace: "profile-window", id: "profile" },
+  values: { name: "Ada" },
+});
+await ui.form({
+  operation: "submit",
+  command: { namespace: "profile-window", id: "profile" },
+});
+```
+
+List returns only Agent-exposed, mounted form contracts and availability, never
+live values. Set and submit use the same claimed browser request and Whistle
+execution door as `ui.execute`, with `origin: "agent"`. Missing or unexposed
+forms refuse invocation. Validation failures retain readable field/form causes.
+After a claimed mutation disconnects, its result is indeterminate; callers must
+not assume that retrying is safe. The host's per-call browser permission verdict
+applies to every operation, including a previously acquired `ui.form` binding.
+
+Agar additionally refuses Agent dispatch to Apps holding human-class or unknown
+host capabilities. Discovery and form metadata are never authority to approve,
+grant permissions, manage keys or roles, or purchase anything.

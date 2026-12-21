@@ -4,7 +4,6 @@ import type {
   CapabilitySourceContext,
 } from "@fungi.computer/mycelium";
 
-import { createUiHost } from "./ui/host.js";
 import { BrowserSessions } from "./ui/sessions.js";
 
 /** How one Agent host connects its Sessions' open Apps to Knapsack.ui. */
@@ -36,10 +35,10 @@ export type UiConnection = Readonly<{
 }>;
 
 /** Borrow one Session's `ui` module for the acquiring run. */
-function borrow(
+async function borrow(
   sessions: BrowserSessions,
   context: CapabilitySourceContext,
-): CapabilitySourceAcquisition {
+): Promise<CapabilitySourceAcquisition> {
   context.signal.throwIfAborted();
   if (context.session === undefined)
     return {
@@ -47,7 +46,11 @@ function borrow(
       release: () => Promise.resolve(),
     };
   const sessionId = context.session.sessionId;
-  const lease = sessions.acquire(sessionId);
+  const lease = await sessions.acquire(sessionId);
+  if (context.signal.aborted) {
+    lease.release();
+    context.signal.throwIfAborted();
+  }
   return {
     snapshot: { version: `session:${sessionId}`, modules: lease.modules },
     release: () => {
@@ -59,18 +62,15 @@ function borrow(
 
 /** Connect the open App's live Whistle commands to each Agent Session. */
 export function ui(options: UiConnectionOptions): UiConnection {
-  const sessions = new BrowserSessions(
-    () => createUiHost(),
-    options.hasSession,
-  );
+  const sessions = new BrowserSessions(async () => {
+    const { createUiHost } = await import("./ui/host.js");
+    return createUiHost();
+  }, options.hasSession);
   return Object.freeze({
     source: {
       id: options.id,
       // The executor turns a refused borrow (aborted, or closed) into a rejection.
-      acquire: (context) =>
-        new Promise((resolve) => {
-          resolve(borrow(sessions, context));
-        }),
+      acquire: (context) => borrow(sessions, context),
     },
     fetch: (request) => sessions.fetch(request),
     close: () => sessions.close(),

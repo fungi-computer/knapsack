@@ -1,4 +1,5 @@
-import { Mycelium, type ModuleRegistration } from "@fungi.computer/mycelium";
+import type { ModuleRegistration } from "@fungi.computer/mycelium";
+import { Mycelium } from "@fungi.computer/mycelium/define";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -14,6 +15,8 @@ import {
 
 import {
   BrowserCommandRowSchema,
+  BrowserFormInputSchema,
+  BrowserFormOutcomeSchema,
   BrowserExecutionOutcomeSchema,
   BrowserExecuteInputSchema,
   BrowserWireObjectSchema,
@@ -113,7 +116,7 @@ function discoveryRequest(
 
 function executionRequest(
   runtime: EffectUiHost,
-  request: Extract<BrowserRequest, { readonly type: "execute" }>,
+  request: Extract<BrowserRequest, { readonly type: "execute" | "form" }>,
 ): Effect.Effect<
   BrowserWireResult | BrowserUnavailable | BrowserExecutionIndeterminate,
   UiHostError
@@ -239,6 +242,32 @@ export function createUiHost(
     name: "ui",
     description: "Live semantic commands from the connected browser",
     operations: {
+      form: Mycelium.operation({
+        replay: "unsafe",
+        description:
+          "List Agent-exposed live forms, set their fields, or submit through the same form the person sees",
+        input: BrowserFormInputSchema,
+        output: z.union([
+          BrowserFormOutcomeSchema,
+          browserUnavailableSchema,
+          browserExecutionIndeterminateSchema,
+        ]),
+        execute: (input, context) =>
+          runPromiseAtBoundary(
+            executionRequest(runtime, { type: "form", input }).pipe(
+              Effect.map((result) => {
+                if ("status" in result) return result;
+                if (result.type !== "form")
+                  throw new UiHostError(
+                    "invalid_browser_wire",
+                    "Browser returned a non-form result for a form operation",
+                  );
+                return result.outcome;
+              }),
+            ),
+            context.signal,
+          ),
+      }),
       discover: Mycelium.operation({
         replay: "safe",
         description: "Discover commands in the connected browser",

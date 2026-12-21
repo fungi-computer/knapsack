@@ -93,7 +93,10 @@ export type UiHost = Readonly<{
 }>;
 
 function disconnected(request: PendingRequest): UiHostError {
-  return request.expected === "execute" && request.phase === "claimed"
+  return (request.expected === "execute" ||
+    (request.request.type === "form" &&
+      request.request.input.operation !== "list")) &&
+    request.phase === "claimed"
     ? new UiHostError(
         "browser_execution_indeterminate",
         "The browser disconnected after execution dispatch",

@@ -1,5 +1,20 @@
 # @fungi.computer/knapsack
 
+## 0.5.0
+
+### Minor Changes
+
+- Changes since 0.4.82:
+
+  - fix(whistle): guard native agent execution and form schemas
+  - fix(knapsack): defer live app tools until first use
+  - feat(whistle): expose mounted forms through agent ui tools
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/whistle@0.6.0
+
 ## 0.4.82
 
 ### Patch Changes

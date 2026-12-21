@@ -1,3 +1,4 @@
+import { formFields } from "@fungi.computer/whistle/wire";
 import type {
   WhistleAction,
   WhistleExecutionOutcome,
@@ -12,6 +13,7 @@ import {
   type BrowserClaimResult,
   BrowserClaimResultSchema,
   BrowserCommandRowSchema,
+  BrowserFormRowSchema,
   type BrowserCommandRow,
   type BrowserRequestEnvelope,
   BrowserRequestDeliverySchema,
@@ -117,7 +119,7 @@ function projectCommands(
 
 function projectOutcome(
   outcome: WhistleExecutionOutcome,
-): BrowserResultEnvelope["result"] {
+): Extract<BrowserResultEnvelope["result"], { type: "execute" }> {
   const parsed = BrowserExecutionOutcomeSchema.safeParse(outcome);
   return {
     type: "execute",
@@ -151,6 +153,75 @@ export function handleBrowserRequest(
         result: { type: "discover", commands },
       })),
     );
+  if (envelope.request.type === "form") {
+    const input = envelope.request.input;
+    return projectCommands(options.whistle).pipe(
+      Effect.flatMap(
+        (
+          rows,
+        ): Effect.Effect<
+          Omit<BrowserResultEnvelope, "claimId">,
+          UiBrowserError
+        > => {
+          const forms = rows.flatMap((row) => {
+            const fields = formFields("action" in row ? row.action : undefined);
+            return fields === undefined
+              ? []
+              : [
+                  BrowserFormRowSchema.parse({
+                    command: row.command,
+                    title: row.title,
+                    fields,
+                    availability: row.availability,
+                  }),
+                ];
+          });
+          if (input.operation === "list")
+            return Effect.succeed({
+              requestId: envelope.requestId,
+              result: {
+                type: "form" as const,
+                outcome: { status: "available" as const, forms },
+              },
+            });
+          if (
+            !forms.some(
+              (row) =>
+                row.command.namespace === input.command.namespace &&
+                row.command.id === input.command.id,
+            )
+          )
+            return Effect.succeed({
+              requestId: envelope.requestId,
+              result: {
+                type: "form" as const,
+                outcome: { status: "missing" as const },
+              },
+            });
+          return Effect.tryPromise({
+            try: () =>
+              options.whistle.execute(input.command, {
+                origin: "agent",
+                arguments:
+                  input.operation === "set"
+                    ? { operation: "set", values: input.values }
+                    : { operation: "submit" },
+              }),
+            catch: (cause) =>
+              new UiBrowserError("Whistle form execution rejected", { cause }),
+          }).pipe(
+            Effect.map((outcome) => {
+              const projected = projectOutcome(outcome);
+              return {
+                requestId: envelope.requestId,
+                result: { type: "form" as const, outcome: projected.outcome },
+              };
+            }),
+          );
+        },
+      ),
+    );
+  }
   const command = envelope.request.command;
   const argumentsValue =
     "arguments" in envelope.request ? envelope.request.arguments : undefined;
