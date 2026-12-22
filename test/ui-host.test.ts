@@ -1,3 +1,6 @@
+import { AppOpenController } from "@fungi.computer/agar/host";
+import { appOpenCommands } from "@fungi.computer/agar/app-open-commands";
+import type { AppOpenInput } from "@fungi.computer/agar/apps";
 import * as Scheduler from "effect/Scheduler";
 import type { MuleTool, ToolCall } from "@fungi.computer/mule/effect";
 import {
@@ -1468,3 +1471,104 @@ it.each(["set", "submit"] as const)(
     expect(failureFrom(result).code).toBe("browser_execution_indeterminate");
   },
 );
+
+it("offers host App opening tools through the existing browser permission module", async () => {
+  const host = createUiHost();
+  const runtime = await Mycelium.make({
+    modules: host.modules,
+    sandbox: { execute: () => Promise.resolve(null) },
+  });
+  const lease = await runtime.acquire();
+  try {
+    expect(lease.catalog.list({}).results.map(({ path }) => path)).toEqual(
+      expect.arrayContaining(["ui.open_app", "ui.open_file"]),
+    );
+    expect(
+      lease.catalog.list({}).results.map(({ path }) => path),
+    ).not.toContain("ui.open");
+  } finally {
+    await lease.release();
+    await runtime.close();
+  }
+});
+
+it("Agent App opening tools use the claimed execute door and preserve Agent origin", async () => {
+  const opened: AppOpenInput[] = [];
+  const whistle = createWhistle();
+  whistle.contribute(
+    appOpenCommands(
+      new AppOpenController({
+        open: (input) => {
+          opened.push(input);
+          return Promise.resolve();
+        },
+        role: () => Promise.resolve(null),
+      }),
+    ),
+  );
+  const effectHost = Effect.runSync(make());
+  const agentHost = createUiHost(effectHost);
+  const scope = await Effect.runPromise(Scope.make());
+  const connection = await Effect.runPromise(
+    effectHost.connect().pipe(Scope.provide(scope)),
+  );
+  const origins: string[] = [];
+  const browser = Effect.runFork(
+    serveBrowser(effectHost, connection, {
+      snapshot: whistle.snapshot,
+      execute: (key, input) => {
+        origins.push(input.origin);
+        return whistle.execute(key, input);
+      },
+    }),
+  );
+  const runtime = await Mycelium.make({
+    modules: agentHost.modules,
+    sandbox: {
+      execute: async (request) => {
+        const ui = request.bindings.ui;
+        if (ui === undefined) throw new Error("Missing ui capability");
+        const operation =
+          request.code === "open_app" ? ui.open_app : ui.open_file;
+        if (operation === undefined)
+          throw new Error("Missing App opening operation");
+        return operation(
+          request.code === "open_app"
+            ? { appId: "inkcap" }
+            : { path: "/notes/README.md" },
+        );
+      },
+    },
+  });
+  const lease = await runtime.acquire();
+  try {
+    for (const operation of ["open_app", "open_file"]) {
+      expect(await invoke(lease.executeTool, operation)).toEqual({
+        status: "handled",
+        result: { opened: true },
+      });
+    }
+    expect(origins).toEqual(["agent", "agent"]);
+    expect(opened).toEqual([
+      {
+        appId: "inkcap",
+        origin: "agent",
+        intent: { kind: "navigate", params: [] },
+      },
+      {
+        role: "files",
+        origin: "agent",
+        intent: {
+          kind: "navigate",
+          params: [{ key: "path", value: "/notes/README.md" }],
+        },
+      },
+    ]);
+  } finally {
+    await lease.release();
+    await runtime.close();
+    await Effect.runPromise(Fiber.interrupt(browser));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    whistle.close();
+  }
+});

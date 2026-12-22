@@ -47,6 +47,7 @@
     "package/package.json"
   ],
   "localDependencies": [
+    "../agar",
     "../cairn",
     "../forage",
     "../mule",

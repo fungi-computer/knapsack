@@ -1,5 +1,21 @@
 # @fungi.computer/knapsack
 
+## 0.6.0
+
+### Minor Changes
+
+- Changes since 0.5.1:
+
+  - fix(agar): reserve app opening origin for host execution
+  - fix(nacre): scope agent opening to its selected app window
+  - fix(agents): expose open_app and retain human authority fencing
+  - feat(agents): open apps and files through the live browser
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/agar@0.49.0
+
 ## 0.5.1
 
 ### Patch Changes

@@ -249,3 +249,17 @@ applies to every operation, including a previously acquired `ui.form` binding.
 Agar additionally refuses Agent dispatch to Apps holding human-class or unknown
 host capabilities. Discovery and form metadata are never authority to approve,
 grant permissions, manage keys or roles, or purchase anything.
+
+### Open an App for the person
+
+The connected host also supplies `ui.open_app({ appId })` (or `{ role }`) and
+`ui.open_file({ path })` (or `{ repository, branch, path }`). These use the same
+claimed browser execution path, `origin: "agent"`, per-call browser permission
+and indeterminate disconnect behavior as `ui.execute`.
+
+Opening is presentation only: `ui.open_app` sends an empty navigate intent;
+`ui.open_file` uses Agar's existing files-role location contract. The host
+chooses the installed App, Team and Computer. Neither tool accepts an arbitrary
+intent, URL, command, permission decision or submit action, and neither returns
+file contents. An absent routing handle or closed window cannot open an App.
+Human-class mutations remain refused by the shared host guard.

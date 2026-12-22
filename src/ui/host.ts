@@ -1,3 +1,9 @@
+import {
+  appOpenCommand,
+  appOpenFileCommand,
+  appOpenTargetSchema,
+} from "@fungi.computer/agar/apps";
+import { filesLocation } from "@fungi.computer/agar/roles/files";
 import type { ModuleRegistration } from "@fungi.computer/mycelium";
 import { Mycelium } from "@fungi.computer/mycelium/define";
 import * as Cause from "effect/Cause";
@@ -242,6 +248,38 @@ export function createUiHost(
     name: "ui",
     description: "Live semantic commands from the connected browser",
     operations: {
+      open_app: Mycelium.operation({
+        replay: "unsafe",
+        description:
+          "Open an installed App or the Team's App for a role, without submitting or approving anything",
+        input: appOpenTargetSchema,
+        output: browserCommandExecutionSchema,
+        execute: (input, context) =>
+          runPromiseAtBoundary(
+            executionRequest(runtime, {
+              type: "execute",
+              command: appOpenCommand,
+              arguments: input,
+            }).pipe(Effect.map(executionResult)),
+            context.signal,
+          ),
+      }),
+      open_file: Mycelium.operation({
+        replay: "unsafe",
+        description:
+          "Open a repository file or Computer path in the Team's files App for the person, without editing it",
+        input: filesLocation,
+        output: browserCommandExecutionSchema,
+        execute: (input, context) =>
+          runPromiseAtBoundary(
+            executionRequest(runtime, {
+              type: "execute",
+              command: appOpenFileCommand,
+              arguments: input,
+            }).pipe(Effect.map(executionResult)),
+            context.signal,
+          ),
+      }),
       form: Mycelium.operation({
         replay: "unsafe",
         description:
