@@ -88,6 +88,12 @@ const fileIdentitySchema = z.lazy(() =>
     ),
   }),
 );
+/** What a read says when its host could not ask the running Computer. */
+export const savedCopyNote =
+  "last saved copy; the Computer could not be asked" as const;
+const savedCopyNoteSchema = z.lazy(() =>
+  z.literal(savedCopyNote).exactOptional(),
+);
 /** The image types a Files read can return. */
 export const readImageMimeType = z.enum([
   "image/png",
@@ -105,6 +111,7 @@ export const readImageOutputSchema = z.lazy(() =>
       bytes: z.number().int().min(1).max(maximumImageBytes),
     }),
     file: fileIdentitySchema.exactOptional(),
+    note: savedCopyNoteSchema,
   }),
 );
 /** Bounded text page, continuation offset and optional hosted file identity. */
@@ -117,6 +124,8 @@ export const readTextOutputSchema = z.lazy(() =>
     truncated: z.boolean(),
     /** Captured hosted file identity; a local Files host may have no Computer identity. */
     file: fileIdentitySchema.exactOptional(),
+    /** Present only when something running there may hold a newer version. */
+    note: savedCopyNoteSchema,
   }),
 );
 /**
@@ -132,6 +141,7 @@ export const readImageCaptionSchema = z.lazy(() =>
       mimeType: readImageMimeType,
       bytes: z.number().int().min(1).max(maximumImageBytes),
     }),
+    note: savedCopyNoteSchema,
   }),
 );
 /** Text page or image caption returned to guest code. */

@@ -70,6 +70,16 @@ Canonical bounded Files read request and result, shared with display consumers.
 
 ---
 
+### savedCopyNote
+
+```ts
+const savedCopyNote: "last saved copy; the Computer could not be asked";
+```
+
+What a read says when its host could not ask the running Computer.
+
+---
+
 ### readImageMimeType
 
 ```ts
@@ -104,6 +114,7 @@ const readImageOutputSchema: ZodLazy<ZodObject<{
      computerId: ZodString;
      path: ZodLazy<ZodString>;
   }, $strict>>>;
+  note: ZodLazy<ZodExactOptional<ZodLiteral<"last saved copy; the Computer could not be asked">>>;
 }, $strict>>;
 ```
 
@@ -133,6 +144,11 @@ const readTextOutputSchema: ZodLazy<
           >
         >
       >;
+      note: ZodLazy<
+        ZodExactOptional<
+          ZodLiteral<"last saved copy; the Computer could not be asked">
+        >
+      >;
     },
     $strict
   >
@@ -158,6 +174,7 @@ const readImageCaptionSchema: ZodLazy<ZodObject<{
      }>;
      bytes: ZodNumber;
   }, $strict>;
+  note: ZodLazy<ZodExactOptional<ZodLiteral<"last saved copy; the Computer could not be asked">>>;
 }, $strict>>;
 ```
 
@@ -180,6 +197,7 @@ const readGuestOutputSchema: ZodLazy<ZodUnion<readonly [ZodLazy<ZodObject<{
      computerId: ZodString;
      path: ZodLazy<...>;
   }, $strict>>>;
+  note: ZodLazy<ZodExactOptional<ZodLiteral<"last saved copy; the Computer could not be asked">>>;
 }, $strict>>, ZodLazy<ZodObject<{
   path: ZodLazy<ZodString>;
   image: ZodObject<{
@@ -192,6 +210,7 @@ const readGuestOutputSchema: ZodLazy<ZodUnion<readonly [ZodLazy<ZodObject<{
      }>;
      bytes: ZodNumber;
   }, $strict>;
+  note: ZodLazy<ZodExactOptional<ZodLiteral<"last saved copy; the Computer could not be asked">>>;
 }, $strict>>]>>;
 ```
 
@@ -212,6 +231,7 @@ const readOutputSchema: ZodLazy<ZodUnion<readonly [ZodLazy<ZodObject<{
      computerId: ZodString;
      path: ZodLazy<...>;
   }, $strict>>>;
+  note: ZodLazy<ZodExactOptional<ZodLiteral<"last saved copy; the Computer could not be asked">>>;
 }, $strict>>, ZodLazy<ZodObject<{
   path: ZodLazy<ZodString>;
   image: ZodObject<{
@@ -228,6 +248,7 @@ const readOutputSchema: ZodLazy<ZodUnion<readonly [ZodLazy<ZodObject<{
      computerId: ZodString;
      path: ZodLazy<...>;
   }, $strict>>>;
+  note: ZodLazy<ZodExactOptional<ZodLiteral<"last saved copy; the Computer could not be asked">>>;
 }, $strict>>]>>;
 ```
 
@@ -318,13 +339,14 @@ Build the image read result for a recognised image's complete bytes.
 
 `object`
 
-| Name              | Type                                                               | Default value       |
-| ----------------- | ------------------------------------------------------------------ | ------------------- |
-| `path`            | `string`                                                           | `pathSchema`        |
-| `image`           | `object`                                                           | -                   |
-| `image.mimeType`  | `"image/png"` \| `"image/jpeg"` \| `"image/gif"` \| `"image/webp"` | `readImageMimeType` |
-| `image.data`      | `string`                                                           | -                   |
-| `image.bytes`     | `number`                                                           | -                   |
-| `file?`           | `object`                                                           | -                   |
-| `file.computerId` | `string`                                                           | -                   |
-| `file.path`       | `string`                                                           | -                   |
+| Name              | Type                                                               | Default value         |
+| ----------------- | ------------------------------------------------------------------ | --------------------- |
+| `path`            | `string`                                                           | `pathSchema`          |
+| `image`           | `object`                                                           | -                     |
+| `image.mimeType`  | `"image/png"` \| `"image/jpeg"` \| `"image/gif"` \| `"image/webp"` | `readImageMimeType`   |
+| `image.data`      | `string`                                                           | -                     |
+| `image.bytes`     | `number`                                                           | -                     |
+| `file?`           | `object`                                                           | -                     |
+| `file.computerId` | `string`                                                           | -                     |
+| `file.path`       | `string`                                                           | -                     |
+| `note?`           | `"last saved copy; the Computer could not be asked"`               | `savedCopyNoteSchema` |

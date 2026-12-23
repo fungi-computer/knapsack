@@ -11,7 +11,11 @@ import {
   type InvocationContext,
   type MyceliumJsonValue,
 } from "@fungi.computer/mycelium";
-import { readOutputSchema, sniffImageMimeType } from "../src/files-read.js";
+import {
+  readOutputSchema,
+  savedCopyNote,
+  sniffImageMimeType,
+} from "../src/files-read.js";
 import {
   Knapsack,
   type FilesPort,
@@ -867,6 +871,24 @@ it("shows an image read inside execute through the image collector, never as bas
     data: "iVBORw==",
     mimeType: "image/png",
   });
+});
+
+it("shows the Agent that a read is only the last saved copy, in every form", async () => {
+  const page = memoryPort("old").port;
+  const image = imagePort();
+  for (const port of [page, image]) {
+    const old: FilesPort = {
+      ...port,
+      read: async (input, context) => ({
+        ...(await port.read(input, context)),
+        note: savedCopyNote,
+      }),
+    };
+    const { content } = await executeAll(old, "read", { path: "shot.png" });
+    expect(JSON.stringify(content)).toContain(savedCopyNote);
+    const direct = await directResult(old, "read", { path: "shot.png" });
+    expect(JSON.stringify(direct)).toContain(savedCopyNote);
+  }
 });
 
 it("recognises only full image signatures", () => {

@@ -714,7 +714,11 @@ export function presentReadForGuest(
     path: result.path,
     bytes,
   });
-  return { path: result.path, image: { ref, mimeType, bytes } };
+  return {
+    path: result.path,
+    image: { ref, mimeType, bytes },
+    ...(result.note !== undefined && { note: result.note }),
+  };
 }
 
 /**
@@ -748,6 +752,7 @@ function presentRead(admit: () => boolean) {
             path: result.path,
             mimeType: result.image.mimeType,
             bytes: result.image.bytes,
+            note: result.note,
           }),
         },
         {

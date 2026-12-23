@@ -743,6 +743,7 @@ function presentReadForGuest(
         computerId: string;
         path: string;
       };
+      note?: "last saved copy; the Computer could not be asked";
     }
   | {
       path: string;
@@ -751,6 +752,7 @@ function presentReadForGuest(
         mimeType: "image/png" | "image/jpeg" | "image/gif" | "image/webp";
         bytes: number;
       };
+      note?: "last saved copy; the Computer could not be asked";
     };
 ```
 
@@ -759,10 +761,10 @@ execution's image collector (the `images.view` path) and the value is a caption.
 
 #### Parameters
 
-| Parameter | Type                                                                                                                                                                                                                                                                                                                                                                                                              |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `result`  | \| \{ `path`: `string`; `content`: `string`; `offset`: `number`; `nextOffset`: `number` \| `null`; `truncated`: `boolean`; `file?`: \{ `computerId`: `string`; `path`: `string`; \}; \} \| \{ `path`: `string`; `image`: \{ `mimeType`: `"image/png"` \| `"image/jpeg"` \| `"image/gif"` \| `"image/webp"`; `data`: `string`; `bytes`: `number`; \}; `file?`: \{ `computerId`: `string`; `path`: `string`; \}; \} |
-| `context` | `InvocationContext`                                                                                                                                                                                                                                                                                                                                                                                               |
+| Parameter | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `result`  | \| \{ `path`: `string`; `content`: `string`; `offset`: `number`; `nextOffset`: `number` \| `null`; `truncated`: `boolean`; `file?`: \{ `computerId`: `string`; `path`: `string`; \}; `note?`: `"last saved copy; the Computer could not be asked"`; \} \| \{ `path`: `string`; `image`: \{ `mimeType`: `"image/png"` \| `"image/jpeg"` \| `"image/gif"` \| `"image/webp"`; `data`: `string`; `bytes`: `number`; \}; `file?`: \{ `computerId`: `string`; `path`: `string`; \}; `note?`: `"last saved copy; the Computer could not be asked"`; \} |
+| `context` | `InvocationContext`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 #### Returns
 
@@ -779,19 +781,21 @@ execution's image collector (the `images.view` path) and the value is a caption.
      computerId: string;
      path: string;
   };
+  note?: "last saved copy; the Computer could not be asked";
 }
 ```
 
-| Name              | Type               | Default value | Description                                                                      |
-| ----------------- | ------------------ | ------------- | -------------------------------------------------------------------------------- |
-| `path`            | `string`           | `pathSchema`  | -                                                                                |
-| `content`         | `string`           | -             | -                                                                                |
-| `offset`          | `number`           | -             | -                                                                                |
-| `nextOffset`      | `number` \| `null` | -             | -                                                                                |
-| `truncated`       | `boolean`          | -             | -                                                                                |
-| `file?`           | `object`           | -             | Captured hosted file identity; a local Files host may have no Computer identity. |
-| `file.computerId` | `string`           | -             | -                                                                                |
-| `file.path`       | `string`           | -             | -                                                                                |
+| Name              | Type                                                 | Default value         | Description                                                                      |
+| ----------------- | ---------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------- |
+| `path`            | `string`                                             | `pathSchema`          | -                                                                                |
+| `content`         | `string`                                             | -                     | -                                                                                |
+| `offset`          | `number`                                             | -                     | -                                                                                |
+| `nextOffset`      | `number` \| `null`                                   | -                     | -                                                                                |
+| `truncated`       | `boolean`                                            | -                     | -                                                                                |
+| `file?`           | `object`                                             | -                     | Captured hosted file identity; a local Files host may have no Computer identity. |
+| `file.computerId` | `string`                                             | -                     | -                                                                                |
+| `file.path`       | `string`                                             | -                     | -                                                                                |
+| `note?`           | `"last saved copy; the Computer could not be asked"` | `savedCopyNoteSchema` | Present only when something running there may hold a newer version.              |
 
 ---
 
@@ -801,10 +805,11 @@ execution's image collector (the `images.view` path) and the value is a caption.
 {
   path: string;
   image: {
-    ref: string;
-    mimeType: "image/png" | "image/jpeg" | "image/gif" | "image/webp";
-    bytes: number;
-  }
+     ref: string;
+     mimeType: "image/png" | "image/jpeg" | "image/gif" | "image/webp";
+     bytes: number;
+  };
+  note?: "last saved copy; the Computer could not be asked";
 }
 ```
 

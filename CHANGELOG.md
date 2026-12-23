@@ -1,5 +1,19 @@
 # @fungi.computer/knapsack
 
+## 0.6.2
+
+### Patch Changes
+
+- Changes since 0.6.1:
+
+  - fix(agar): carry the saved-copy fact to pages and Agent read tools
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.2
+  - @fungi.computer/mycelium@0.6.33
+  - @fungi.computer/forage@0.8.28
+
 ## 0.6.1
 
 ### Patch Changes
