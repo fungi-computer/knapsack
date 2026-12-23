@@ -154,8 +154,9 @@ by Knapsack: the captured host port enforces its own root and authority.
 `Knapsack.ui` keeps one browser host per Session, opened by the browser's event
 stream for a stored Session or by a run, and dropped when neither holds it.
 Neither its `fetch` nor the browser's requests are authenticated by Knapsack:
-mount `fetch` behind the host's own admission. `close()` ends every stream;
-later requests answer 410 and later runs fail to borrow.
+mount `fetch` behind the host's own admission. Each transport request rechecks
+`hasSession`, even when a run already holds the host. `close()` ends every
+stream; later requests answer 410 and later runs fail to borrow.
 
 ## API reference
 

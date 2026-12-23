@@ -1,5 +1,21 @@
 # @fungi.computer/knapsack
 
+## 0.6.4
+
+### Patch Changes
+
+- Changes since 0.6.3:
+
+  - fix(grove): keep outside sessions off member windows
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.4
+  - @fungi.computer/mule@0.4.14
+  - @fungi.computer/mycelium@0.6.35
+  - @fungi.computer/forage@0.8.29
+
 ## 0.6.3
 
 ### Patch Changes

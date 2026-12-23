@@ -213,3 +213,26 @@ it("refuses a run whose lazy host initialization finishes after close", async ()
   await expect(pending).rejects.toThrow("Browser host is closed");
   expect((await sessions.fetch(request("one"))).status).toBe(410);
 });
+
+it("rechecks admission for every route even while a run retains the host", async () => {
+  const { open } = hostFactory();
+  let admitted = true;
+  const sessions = new BrowserSessions(open, () => Promise.resolve(admitted));
+  const lease = await sessions.acquire("one");
+  try {
+    expect(await (await sessions.fetch(request("one", "claims"))).text()).toBe(
+      "one",
+    );
+    admitted = false;
+    for (const route of ["events", "claims", "results"])
+      expect((await sessions.fetch(request("one", route))).status).toBe(404);
+    expect(open).toHaveBeenCalledOnce();
+    admitted = true;
+    expect(await (await sessions.fetch(request("one", "results"))).text()).toBe(
+      "one",
+    );
+  } finally {
+    lease.release();
+    await sessions.close();
+  }
+});

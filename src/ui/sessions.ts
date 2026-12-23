@@ -57,13 +57,14 @@ export class BrowserSessions {
     }
     const route = browserRoute[2];
     if (!sessionId || !route) return new Response("Not found", { status: 404 });
+    // A run can already own this host. Its cached entry is not browser admission.
+    if (!(await this.hasSession(sessionId)))
+      return new Response("Not found", { status: 404 });
+    if (generation !== this.generation)
+      return new Response(null, { status: 404 });
     let entry = this.hosts.get(sessionId);
     if (entry === undefined) {
       if (route !== "events") return new Response("Not found", { status: 404 });
-      if (!(await this.hasSession(sessionId)))
-        return new Response("Not found", { status: 404 });
-      if (generation !== this.generation)
-        return new Response(null, { status: 404 });
       entry = this.hosts.get(sessionId) ?? this.createHost(sessionId);
     }
     const target = new URL(request.url);

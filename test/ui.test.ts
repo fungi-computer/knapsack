@@ -111,3 +111,19 @@ it("closing Knapsack.ui refuses later runs and browser requests", async () => {
   );
   expect(events.status).toBe(410);
 });
+
+it("does not admit a refused browser through an entry created by a run", async () => {
+  const connection = Knapsack.ui({
+    id: "test-ui",
+    hasSession: () => Promise.resolve(false),
+  });
+  const runtime = await runtimeFor([connection.source], sessionId);
+  const lease = await runtime.acquire();
+  try {
+    expect(await hostIsLive(connection)).toBe(false);
+  } finally {
+    await lease.release();
+    await runtime.close();
+    await connection.close();
+  }
+});
