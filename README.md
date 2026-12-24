@@ -204,9 +204,11 @@ concurrently. An unavailable Computer is reported through `onUnavailable` and
 omitted without removing healthy ones. Cancelling acquisition rejects it.
 
 Files reads and patch inputs are bounded to 128 KiB of UTF-8 text. Listing and
-search results contain at most 256 entries and expose truncation. Schemas reject
-invalid requests and results. `FilesEditError` distinguishes conflicts, missing
-or ambiguous matches, oversized files and partial-character edits.
+search results contain at most 256 entries and expose truncation; `skipped`
+counts and names text files a search could not look into. An edit takes files up
+to the host's `maximumEditBytes`, one read page when it names none. Schemas
+reject invalid requests and results. `FilesEditError` distinguishes conflicts,
+missing or ambiguous matches, oversized files and partial-character edits.
 
 One Session's browser serves one outstanding request: a second gets
 `browser_busy`, a missing browser `browser_not_connected`. If the browser

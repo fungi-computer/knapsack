@@ -34,9 +34,17 @@ const maximumPatternCharacters = 512;
 const maximumResultEntries = 256;
 const defaultSearchResults = 100;
 const maximumFoundLineCharacters = 500;
-const maximumReadBytesText = String(maximumReadBytes);
-const readDescription = `Read one bounded UTF-8 file page, or a whole png, jpeg, gif or webp image returned as an image you can look at (sent at most ${String(maximumImageBytes / 1_024)} KiB; the host may shrink it and refuses an image it cannot read or fit).`;
+/** Unsearched files named in one search result. */
+export const maximumSkippedPaths = 10;
+const readDescription = `Read one bounded UTF-8 file page, or a whole png, jpeg, gif or webp image returned as an image you can look at (sent at most ${String(maximumImageBytes / 1_024)} KiB; the host may shrink it, says so with the original size, and refuses an image it cannot read or fit).`;
 const maximumUnifiedPatchBytes = 65_536;
+/** Characters of the readable diff; a changed line can be the whole file. */
+const maximumDiffCharacters = 65_536;
+/**
+ * Changed lines for which the smallest diff is looked for. The search grows with
+ * their square: 5,000 rewritten lines would hold up the whole host for seconds.
+ */
+const maximumDiffSteps = 1_000;
 const utf8 = new TextEncoder();
 
 /** Typed refusal from a bounded or conditional Files edit. */
@@ -111,6 +119,13 @@ export const searchOutputSchema = z.lazy(() =>
     path: pathSchema,
     results: z.array(foundSchema).max(maximumResultEntries),
     truncated: z.enum(["limit", "scan"]).nullable(),
+    /** Text files whose content was not searched; the first few are named. */
+    skipped: z
+      .strictObject({
+        count: z.number().int().positive(),
+        paths: z.array(pathSchema).max(maximumSkippedPaths),
+      })
+      .exactOptional(),
   }),
 );
 /** Text replacement request decoded before the captured Files port is called. */
@@ -150,6 +165,8 @@ export type FilesPatch = (
 export type FilesPort = Readonly<{
   /** Host-selected mode gate, before an edit reads or computes a replacement. */
   assertEditable?: (path: string) => void;
+  /** The largest file an edit changes here; one read page when omitted. */
+  maximumEditBytes?: number;
   /** Omitted when this Files host has no qualified native patch engine. */
   patch?: FilesPatch;
   /** Read a bounded text page. */
@@ -314,6 +331,27 @@ function countOccurrences(haystack: string, needle: string): number {
   return count;
 }
 
+const ambiguousMessage =
+  "Old text matches more than once; include more surrounding context";
+
+/** Locate the one exact match in a file too large to fold. */
+function findExactSpan(
+  path: string,
+  content: string,
+  oldText: string,
+): TextSpan {
+  const start = content.indexOf(oldText);
+  if (start === -1)
+    throw new FilesEditError(
+      "not-found",
+      path,
+      "Old text was not found; in a file this large it must match exactly, including spaces and line endings",
+    );
+  if (content.includes(oldText, start + 1))
+    throw new FilesEditError("ambiguous", path, ambiguousMessage);
+  return { start, end: start + oldText.length };
+}
+
 /**
  * Locate one exact match, else one retained-fuzzy match mapped back to its
  * original span. A fuzzy match that begins or ends inside one folded grapheme
@@ -324,6 +362,10 @@ function findEditSpan(
   content: string,
   oldText: string,
 ): TextSpan {
+  // Folding looks at every character, which takes seconds on a large file and
+  // would hold up every chat of the host.
+  if (content.length > maximumReadBytes)
+    return findExactSpan(path, content, oldText);
   const view = fuzzyView(content);
   const needle = fuzzyView(oldText).text;
   const exact = content.indexOf(oldText);
@@ -336,11 +378,7 @@ function findEditSpan(
     );
   }
   if (needle !== "" && countOccurrences(view.text, needle) > 1) {
-    throw new FilesEditError(
-      "ambiguous",
-      path,
-      "Old text matches more than once; include more surrounding context",
-    );
+    throw new FilesEditError("ambiguous", path, ambiguousMessage);
   }
   if (exact !== -1) return { start: exact, end: exact + oldText.length };
   const last = fuzzy + needle.length - 1;
@@ -361,12 +399,37 @@ function findEditSpan(
   return { start, end };
 }
 
+type DiffPart = Readonly<{ value: string; added: boolean; removed: boolean }>;
+
+/** Everything between the first and the last changed line, as one replacement. */
+function replacedLines(oldContent: string, newContent: string): DiffPart[] {
+  const before = oldContent.split(/(?<=\n)/u);
+  const after = newContent.split(/(?<=\n)/u);
+  const shorter = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < shorter && before[start] === after[start]) start += 1;
+  let end = 0;
+  while (end < shorter - start && before.at(-1 - end) === after.at(-1 - end))
+    end += 1;
+  const part = (lines: string[], added: boolean, removed: boolean) => ({
+    value: lines.join(""),
+    added,
+    removed,
+  });
+  return [
+    part(before.slice(0, start), false, false),
+    part(before.slice(start, before.length - end), false, true),
+    part(after.slice(start, after.length - end), true, false),
+    part(before.slice(before.length - end), false, false),
+  ].filter(({ value }) => value !== "");
+}
+
 function generateDiffString(
   oldContent: string,
   newContent: string,
+  parts: readonly DiffPart[],
   context = 4,
 ) {
-  const parts = diffLines(oldContent, newContent);
   const output: string[] = [];
   const width = String(
     Math.max(oldContent.split("\n").length, newContent.split("\n").length),
@@ -422,37 +485,50 @@ function generateDiffString(
   return { diff: output.join("\n"), firstChangedLine };
 }
 
+/** The whole text of one file, page by page, up to the host's edit bound. */
+async function readForEdit(
+  port: FilesPort,
+  path: string,
+  context: InvocationContext,
+): Promise<string> {
+  const maximum = port.maximumEditBytes ?? maximumReadBytes;
+  let content = "";
+  let offset = 0;
+  for (;;) {
+    const page = readOutputSchema.parse(
+      await port.read({ path, offset, limit: maximumReadBytes }, context),
+    );
+    if ("image" in page)
+      throw new FilesEditError(
+        "not-text",
+        path,
+        "file is an image, not editable text",
+      );
+    content += page.content;
+    if (page.nextOffset === null) return content;
+    if (page.nextOffset >= maximum) throw editTooLarge(path, "File", maximum);
+    if (page.nextOffset <= offset)
+      throw new Error(`Files path changed during read: ${path}`);
+    offset = page.nextOffset;
+  }
+}
+
+function editTooLarge(path: string, what: "File" | "Result", maximum: number) {
+  return new FilesEditError(
+    "file-too-large",
+    path,
+    `${what} exceeds ${String(maximum)} bytes; change it with a command instead`,
+  );
+}
+
 async function applyEdit(
   port: FilesPort,
   input: z.output<typeof editInputSchema>,
   context: InvocationContext,
 ): Promise<z.output<typeof editSuccessSchema>> {
   port.assertEditable?.(input.path);
-  const current = readOutputSchema.parse(
-    await port.read(
-      {
-        path: input.path,
-        offset: 0,
-        limit: maximumReadBytes,
-      },
-      context,
-    ),
-  );
-  if ("image" in current) {
-    throw new FilesEditError(
-      "not-text",
-      input.path,
-      "file is an image, not editable text",
-    );
-  }
-  if (current.truncated) {
-    throw new FilesEditError(
-      "file-too-large",
-      input.path,
-      `File exceeds ${maximumReadBytesText} bytes; use files.patch for a small change`,
-    );
-  }
-  const { bom, text: original } = stripBom(current.content);
+  const current = await readForEdit(port, input.path, context);
+  const { bom, text: original } = stripBom(current);
   const span = findEditSpan(input.path, original, input.oldText);
   const result =
     original.slice(0, span.start) +
@@ -468,43 +544,48 @@ async function applyEdit(
       "Replacement makes no change",
     );
   const replacementContent = bom + result;
-  if (utf8.encode(replacementContent).byteLength > maximumReadBytes) {
-    throw new FilesEditError(
-      "file-too-large",
-      input.path,
-      `Result exceeds ${maximumReadBytesText} bytes; use files.patch for a small change`,
-    );
-  }
+  const maximum = port.maximumEditBytes ?? maximumReadBytes;
+  if (utf8.encode(replacementContent).byteLength > maximum)
+    throw editTooLarge(input.path, "Result", maximum);
   const written = await port.replace(
     {
       path: input.path,
-      expectedContent: current.content,
+      expectedContent: current,
       content: replacementContent,
     },
     context,
   );
   // Only the matched span changed; line terminators are presentation here.
+  const before = normalizeToLf(original);
+  const after = normalizeToLf(result);
+  const bound = { maxEditLength: maximumDiffSteps };
+  const parts = diffLines(before, after, bound);
   const details = generateDiffString(
-    normalizeToLf(original),
-    normalizeToLf(result),
+    before,
+    after,
+    parts ?? replacedLines(before, after),
   );
-  const patch = structuredPatch(
-    input.path,
-    input.path,
-    normalizeToLf(original),
-    normalizeToLf(result),
-    "",
-    "",
-    { context: 3 },
-  );
-  const unified = formatPatch(patch);
+  const patch =
+    parts === undefined
+      ? undefined
+      : structuredPatch(input.path, input.path, before, after, "", "", {
+          ...bound,
+          context: 3,
+        });
+  // Past the bound the readable diff stands for the patch, in size and counts.
+  const unified = patch === undefined ? details.diff : formatPatch(patch);
   const unifiedPatchBytes = utf8.encode(unified).byteLength;
-  const unifiedPatchTruncated = unifiedPatchBytes > maximumUnifiedPatchBytes;
-  const lines = patch.hunks.flatMap((hunk) => hunk.lines);
+  const unifiedPatchTruncated =
+    patch === undefined || unifiedPatchBytes > maximumUnifiedPatchBytes;
+  const lines =
+    patch?.hunks.flatMap((hunk) => hunk.lines) ?? details.diff.split("\n");
   return {
     path: input.path,
     bytes: written.bytes,
-    diff: details.diff,
+    diff:
+      details.diff.length > maximumDiffCharacters
+        ? `${details.diff.slice(0, maximumDiffCharacters)}\n[diff cut here; the edit itself is complete]`
+        : details.diff,
     firstChangedLine: details.firstChangedLine ?? null,
     unifiedPatch: unifiedPatchTruncated ? null : unified,
     unifiedPatchBytes,
@@ -645,7 +726,7 @@ const searchScopeDescription = "Search skips .git and gitignored paths.";
 const searchDescriptions = {
   list: `List one directory level. ${searchScopeDescription}`,
   glob: `Find paths by glob. ${searchScopeDescription}`,
-  grep: `Search file content. ${searchScopeDescription}`,
+  grep: `Search file content. ${searchScopeDescription} Binary files have no lines to search.`,
 };
 
 type FoundOutput = z.output<typeof searchOutputSchema>;
@@ -673,8 +754,19 @@ function renderFound(output: FoundOutput): string {
       ? `${found.path}${found.type === "directory" ? "/" : ""}`
       : `${found.path}:${String(found.line)}: ${found.text ?? ""}`,
   );
-  if (lines.length === 0 && output.truncated === null)
+  if (
+    lines.length === 0 &&
+    output.truncated === null &&
+    output.skipped === undefined
+  )
     lines.push("(nothing found)");
+  if (output.skipped !== undefined) {
+    const { count, paths } = output.skipped;
+    const more = count - paths.length;
+    lines.push(
+      `[not searched: ${String(count)} ${count === 1 ? "file" : "files"} too large or unreadable: ${paths.join(", ")}${more > 0 ? ` and ${String(more)} more` : ""}; search them with a command]`,
+    );
+  }
   if (output.truncated === "limit")
     lines.push("[truncated: result limit reached; raise limit or narrow path]");
   if (output.truncated === "scan")
@@ -706,16 +798,16 @@ export function presentReadForGuest(
     throw new Error(
       "Images can only be read inside execute or through the read tool.",
     );
-  const { mimeType, data, bytes } = result.image;
+  const { data, ...caption } = result.image;
   const ref = context.images.push({
     data,
-    mimeType,
+    mimeType: caption.mimeType,
     path: result.path,
-    bytes,
+    bytes: caption.bytes,
   });
   return {
     path: result.path,
-    image: { ref, mimeType, bytes },
+    image: { ref, ...caption },
     ...(result.note !== undefined && { note: result.note }),
   };
 }
@@ -741,6 +833,7 @@ function presentRead(
           path: result.path,
           mimeType: result.image.mimeType,
           bytes: result.image.bytes,
+          shrunk: result.image.shrunk,
           note: result.note,
         }),
       },

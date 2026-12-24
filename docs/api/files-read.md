@@ -8,6 +8,54 @@
 
 # files-read
 
+## Type Aliases
+
+### ImageDimensions
+
+```ts
+type ImageDimensions = Readonly<{
+  width: number;
+  height: number;
+}>;
+```
+
+Pixel size of an image as a viewer sees it.
+
+---
+
+### ShrunkImage
+
+```ts
+type ShrunkImage = Readonly<{
+  bytes: Uint8Array;
+  mimeType: string;
+  shrunk?: string;
+}>;
+```
+
+One image brought within [maximumImageBytes](#maximumimagebytes), and the line
+saying so.
+
+---
+
+### ShrinkImage
+
+```ts
+type ShrinkImage = (bytes) => Promise<ShrunkImage | undefined>;
+```
+
+How a hosted Files port shrinks an image; undefined when this host cannot.
+
+#### Parameters
+
+| Parameter | Type         |
+| --------- | ------------ |
+| `bytes`   | `Uint8Array` |
+
+#### Returns
+
+`Promise`\<[`ShrunkImage`](#shrunkimage) \| `undefined`\>
+
 ## Variables
 
 ### maximumReadBytes
@@ -109,6 +157,7 @@ const readImageOutputSchema: ZodLazy<ZodObject<{
      }>;
      data: ZodBase64;
      bytes: ZodNumber;
+     shrunk: ZodLazy<ZodExactOptional<ZodString>>;
   }, $strict>;
   file: ZodExactOptional<ZodLazy<ZodObject<{
      computerId: ZodString;
@@ -173,6 +222,7 @@ const readImageCaptionSchema: ZodLazy<ZodObject<{
         image/webp: "image/webp";
      }>;
      bytes: ZodNumber;
+     shrunk: ZodLazy<ZodExactOptional<ZodString>>;
   }, $strict>;
   note: ZodLazy<ZodExactOptional<ZodLiteral<"last saved copy; the Computer could not be asked">>>;
 }, $strict>>;
@@ -209,6 +259,7 @@ const readGuestOutputSchema: ZodLazy<ZodUnion<readonly [ZodLazy<ZodObject<{
         image/webp: "image/webp";
      }>;
      bytes: ZodNumber;
+     shrunk: ZodLazy<ZodExactOptional<ZodString>>;
   }, $strict>;
   note: ZodLazy<ZodExactOptional<ZodLiteral<"last saved copy; the Computer could not be asked">>>;
 }, $strict>>]>>;
@@ -243,6 +294,7 @@ const readOutputSchema: ZodLazy<ZodUnion<readonly [ZodLazy<ZodObject<{
      }>;
      data: ZodBase64;
      bytes: ZodNumber;
+     shrunk: ZodLazy<ZodExactOptional<ZodString>>;
   }, $strict>;
   file: ZodExactOptional<ZodLazy<ZodObject<{
      computerId: ZodString;
@@ -253,6 +305,16 @@ const readOutputSchema: ZodLazy<ZodUnion<readonly [ZodLazy<ZodObject<{
 ```
 
 A bounded text page or a whole image; images are only read from offset 0.
+
+---
+
+### maximumShrinkableImageBytes
+
+```ts
+const maximumShrinkableImageBytes: number;
+```
+
+Largest image file a hosted Computer's read shrinks; it is held in memory whole.
 
 ## Functions
 
@@ -319,10 +381,33 @@ Validate text against a minimum character length and the Files UTF-8 byte limit.
 
 ---
 
+### shrunkImageText()
+
+```ts
+function shrunkImageText(shown, header): string | undefined;
+```
+
+The line that goes with an image a host shrank; undefined when it kept its size.
+`header` is what the file says of itself: EXIF orientations 5 to 8 turn the
+image on its side when it is shown.
+
+#### Parameters
+
+| Parameter | Type                                                                                                       |
+| --------- | ---------------------------------------------------------------------------------------------------------- |
+| `shown`   | [`ImageDimensions`](#imagedimensions)                                                                      |
+| `header`  | `Readonly`\<\{ `width`: `number`; `height`: `number`; \}\> & `Readonly`\<\{ `orientation?`: `number`; \}\> |
+
+#### Returns
+
+`string` \| `undefined`
+
+---
+
 ### imageReadResult()
 
 ```ts
-function imageReadResult(path, mimeType, bytes): object;
+function imageReadResult(path, mimeType, bytes, shrunk?): object;
 ```
 
 Build the image read result for a recognised image's complete bytes.
@@ -334,6 +419,7 @@ Build the image read result for a recognised image's complete bytes.
 | `path`     | `string`     |
 | `mimeType` | `string`     |
 | `bytes`    | `Uint8Array` |
+| `shrunk?`  | `string`     |
 
 #### Returns
 
@@ -346,6 +432,7 @@ Build the image read result for a recognised image's complete bytes.
 | `image.mimeType`  | `"image/png"` \| `"image/jpeg"` \| `"image/gif"` \| `"image/webp"` | `readImageMimeType`   |
 | `image.data`      | `string`                                                           | -                     |
 | `image.bytes`     | `number`                                                           | -                     |
+| `image.shrunk?`   | `string`                                                           | `shrunkSchema`        |
 | `file?`           | `object`                                                           | -                     |
 | `file.computerId` | `string`                                                           | -                     |
 | `file.path`       | `string`                                                           | -                     |

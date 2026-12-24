@@ -14,6 +14,7 @@ import {
 import {
   readOutputSchema,
   savedCopyNote,
+  shrunkImageText,
   sniffImageMimeType,
 } from "../src/files-read.js";
 import {
@@ -403,19 +404,11 @@ describe("Knapsack Files module", () => {
     });
   });
 
-  it("refuses a truncated edit source before requesting a replacement", async () => {
-    const memory = memoryPort("x");
+  it("refuses an edit source above the host bound before requesting a replacement", async () => {
+    const memory = memoryPort(`x${"y".repeat(128 * 1_024)}`);
     let replacementRequested = false;
     const port = {
       ...memory.port,
-      read: (input) =>
-        Promise.resolve({
-          path: input.path,
-          content: "x",
-          offset: input.offset,
-          nextOffset: 1,
-          truncated: true,
-        }),
       replace: async (input, context) => {
         replacementRequested = true;
         return await memory.port.replace(input, context);
@@ -431,6 +424,73 @@ describe("Knapsack Files module", () => {
       error: { kind: "file-too-large", path: "hello.txt" },
     });
     expect(replacementRequested).toBe(false);
+  });
+
+  it("edits a file of several pages where the host allows it, by exact text only", async () => {
+    const filler = "same line\n".repeat(30_000);
+    const memory = memoryPort(`${filler}one place \n${filler}`);
+    const port = { ...memory.port, maximumEditBytes: 1_024 * 1_024 };
+    const change = (oldText: string) =>
+      editFailure(port, { path: "big.txt", oldText, newText: "changed" });
+    const exactOnly: unknown = expect.stringContaining("must match exactly");
+    await expect(change("one place\nsame line")).resolves.toMatchObject({
+      error: { kind: "not-found", message: exactOnly },
+    });
+    await expect(change("same line")).resolves.toMatchObject({
+      error: { kind: "ambiguous" },
+    });
+    expect(
+      JSON.stringify(
+        await executeAll(port, "edit", {
+          path: "big.txt",
+          oldText: "one place ",
+          newText: "changed",
+        }),
+      ),
+    ).toContain('firstChangedLine\\":30001');
+    expect(memory.get()).toBe(`${filler}changed\n${filler}`);
+  });
+
+  it("shows a large rewrite as one replacement instead of searching the smallest diff", async () => {
+    const lines = (label: string) =>
+      Array.from(
+        { length: 9_000 },
+        (_, index) => `${label}${String(index)}`,
+      ).join("\n");
+    const memory = memoryPort(`first\n${lines("a")}\nlast\n`);
+    const started = performance.now();
+    const { content } = await executeAll(memory.port, "edit", {
+      path: "generated.txt",
+      oldText: lines("a"),
+      newText: lines("b"),
+    });
+    // The search took about 20 s for this; the bound leaves far less.
+    expect(performance.now() - started).toBeLessThan(5_000);
+    const [text] = content;
+    const edit = editPatchResult.parse(
+      JSON.parse(z.object({ text: z.string() }).parse(text).text),
+    );
+    expect(edit).toMatchObject({
+      firstChangedLine: 2,
+      unifiedPatch: null,
+      unifiedPatchTruncated: true,
+      unifiedPatchAddedLines: 9_000,
+      unifiedPatchRemovedLines: 9_000,
+    });
+    expect(edit.diff.startsWith("    1 first\n-   2 a0\n")).toBe(true);
+    expect(memory.get()).toBe(`first\n${lines("b")}\nlast\n`);
+  });
+
+  it("cuts a readable diff whose changed line is the whole file", async () => {
+    const memory = memoryPort(`${"a".repeat(90_000)}needle`);
+    const { content } = await executeAll(memory.port, "edit", {
+      path: "one-line.json",
+      oldText: "needle",
+      newText: "thread",
+    });
+    const text = JSON.stringify(content);
+    expect(text).toContain("diff cut here; the edit itself is complete");
+    expect(text.length).toBeLessThan(80_000);
   });
 
   it("rejects ambiguous and missing fuzzy edit matches", async () => {
@@ -618,6 +678,25 @@ it("renders directory entries, glob paths and bounded grep lines with honest tru
     {
       type: "text",
       text: "[truncated: scan limit reached before the search finished; narrow path]",
+    },
+  ]);
+
+  const skipping: FilesPort = {
+    ...port,
+    grep: () =>
+      Promise.resolve({
+        path: ".",
+        results: [],
+        truncated: null,
+        skipped: { count: 12, paths: ["a.sql", "b.sql"] },
+      }),
+  };
+  expect(
+    (await directResult(skipping, "grep", { path: ".", pattern: "x" })).content,
+  ).toEqual([
+    {
+      type: "text",
+      text: "[not searched: 12 files too large or unreadable: a.sql, b.sql and 10 more; search them with a command]",
     },
   ]);
 });
@@ -871,6 +950,29 @@ it("shows an image read inside execute through the image collector, never as bas
     data: "iVBORw==",
     mimeType: "image/png",
   });
+});
+
+it("tells the Agent an image was shrunk, from which size, in every form", async () => {
+  const shrunk = shrunkImageText(
+    { width: 1_024, height: 768 },
+    { width: 3_000, height: 4_000, orientation: 6 },
+  );
+  if (shrunk === undefined) throw new Error("Not called shrunk");
+  expect(shrunk).toContain("the original is 4000 x 3000");
+  const same = { width: 10, height: 10 };
+  expect(shrunkImageText(same, same)).toBeUndefined();
+  const port: FilesPort = {
+    ...memoryPort("").port,
+    read: ({ path }) =>
+      Promise.resolve({
+        path,
+        image: { mimeType: "image/jpeg", data: "iVBORw==", bytes: 4, shrunk },
+      }),
+  };
+  const guest = await executeAll(port, "read", { path: "shot.png" });
+  expect(JSON.stringify(guest.content)).toContain(shrunk);
+  const direct = await directResult(port, "read", { path: "shot.png" });
+  expect(JSON.stringify(direct)).toContain(shrunk);
 });
 
 it("shows the Agent that a read is only the last saved copy, in every form", async () => {

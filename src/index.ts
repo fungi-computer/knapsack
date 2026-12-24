@@ -332,6 +332,7 @@ export {
   listInputSchema,
   globInputSchema,
   grepInputSchema,
+  maximumSkippedPaths,
   searchOutputSchema,
   readGuestOutputSchema,
   presentReadForGuest,

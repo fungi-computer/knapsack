@@ -1,5 +1,24 @@
 # @fungi.computer/knapsack
 
+## 0.6.7
+
+### Patch Changes
+
+- Changes since 0.6.6:
+
+  - fix(files): keep agent pictures readable and work on large files
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.50.0
+  - @fungi.computer/forage@0.9.0
+  - @fungi.computer/mule@0.5.0
+  - @fungi.computer/mycelium@0.6.38
+  - @fungi.computer/whistle@0.7.0
+
 ## 0.6.6
 
 ### Patch Changes

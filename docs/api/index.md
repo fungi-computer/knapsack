@@ -245,6 +245,7 @@ signal.
 ```ts
 type FilesPort = Readonly<{
   assertEditable?: (path) => void;
+  maximumEditBytes?: number;
   patch?: FilesPatch;
   read: (input, context) => Promise<z.output<typeof readOutputSchema>>;
   list: (input, context) => Promise<z.output<typeof searchOutputSchema>>;
@@ -490,6 +491,16 @@ Structured edit refusal, including its reason and affected path.
 
 ---
 
+### maximumSkippedPaths
+
+```ts
+const maximumSkippedPaths: 10 = 10;
+```
+
+Unsearched files named in one search result.
+
+---
+
 ### listInputSchema
 
 ```ts
@@ -580,6 +591,15 @@ const searchOutputSchema: ZodLazy<
           limit: "limit";
           scan: "scan";
         }>
+      >;
+      skipped: ZodExactOptional<
+        ZodObject<
+          {
+            count: ZodNumber;
+            paths: ZodArray<ZodLazy<ZodString>>;
+          },
+          $strict
+        >
       >;
     },
     $strict
@@ -751,6 +771,7 @@ function presentReadForGuest(
         ref: string;
         mimeType: "image/png" | "image/jpeg" | "image/gif" | "image/webp";
         bytes: number;
+        shrunk?: string;
       };
       note?: "last saved copy; the Computer could not be asked";
     };
@@ -761,10 +782,10 @@ execution's image collector (the `images.view` path) and the value is a caption.
 
 #### Parameters
 
-| Parameter | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `result`  | \| \{ `path`: `string`; `content`: `string`; `offset`: `number`; `nextOffset`: `number` \| `null`; `truncated`: `boolean`; `file?`: \{ `computerId`: `string`; `path`: `string`; \}; `note?`: `"last saved copy; the Computer could not be asked"`; \} \| \{ `path`: `string`; `image`: \{ `mimeType`: `"image/png"` \| `"image/jpeg"` \| `"image/gif"` \| `"image/webp"`; `data`: `string`; `bytes`: `number`; \}; `file?`: \{ `computerId`: `string`; `path`: `string`; \}; `note?`: `"last saved copy; the Computer could not be asked"`; \} |
-| `context` | `InvocationContext`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Parameter | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `result`  | \| \{ `path`: `string`; `content`: `string`; `offset`: `number`; `nextOffset`: `number` \| `null`; `truncated`: `boolean`; `file?`: \{ `computerId`: `string`; `path`: `string`; \}; `note?`: `"last saved copy; the Computer could not be asked"`; \} \| \{ `path`: `string`; `image`: \{ `mimeType`: `"image/png"` \| `"image/jpeg"` \| `"image/gif"` \| `"image/webp"`; `data`: `string`; `bytes`: `number`; `shrunk?`: `string`; \}; `file?`: \{ `computerId`: `string`; `path`: `string`; \}; `note?`: `"last saved copy; the Computer could not be asked"`; \} |
+| `context` | `InvocationContext`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 #### Returns
 
@@ -808,6 +829,7 @@ execution's image collector (the `images.view` path) and the value is a caption.
      ref: string;
      mimeType: "image/png" | "image/jpeg" | "image/gif" | "image/webp";
      bytes: number;
+     shrunk?: string;
   };
   note?: "last saved copy; the Computer could not be asked";
 }
