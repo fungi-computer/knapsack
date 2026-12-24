@@ -515,7 +515,7 @@ it("fans requests to two and three native tabs with one leased claimant and no r
   function executionTotal(): number {
     return [...executionCounts.values()].reduce((sum, count) => sum + count, 0);
   }
-}, 20_000);
+});
 
 function whistleFor(sourceId: string, onSnapshot: () => void) {
   const whistle = createWhistle();
