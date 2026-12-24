@@ -1,7 +1,6 @@
 import { filesEditFailureSchema } from "./files-edit.js";
 import { nanoid } from "@fungi.computer/cairn";
 import {
-  MAX_EXECUTION_IMAGES,
   Mycelium,
   type Access,
   type InvocationContext,
@@ -722,47 +721,36 @@ export function presentReadForGuest(
 }
 
 /**
- * Images reach the model as an image part; text pages stay JSON text. The
- * Files surface counts the images it shows and refuses past the run limit.
+ * Images reach the model as an image part; text pages stay JSON text. An Agent
+ * may look at as many as it needs: Mule keeps each request within what a
+ * provider takes.
  */
-function presentRead(admit: () => boolean) {
-  return (
-    result: z.output<typeof readOutputSchema>,
-  ): Pick<MuleToolResult, "content" | "isError"> => {
-    if (!("image" in result))
-      return {
-        content: [{ type: "text", text: JSON.stringify(result) }],
-        isError: false,
-      };
-    if (!admit())
-      return {
-        content: [
-          {
-            type: "text",
-            text: `Image limit reached for this run (max ${String(MAX_EXECUTION_IMAGES)} images). Work with the images already shown.`,
-          },
-        ],
-        isError: true,
-      };
+function presentRead(
+  result: z.output<typeof readOutputSchema>,
+): Pick<MuleToolResult, "content" | "isError"> {
+  if (!("image" in result))
     return {
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify({
-            path: result.path,
-            mimeType: result.image.mimeType,
-            bytes: result.image.bytes,
-            note: result.note,
-          }),
-        },
-        {
-          type: "image",
-          data: result.image.data,
-          mimeType: result.image.mimeType,
-        },
-      ],
+      content: [{ type: "text", text: JSON.stringify(result) }],
       isError: false,
     };
+  return {
+    content: [
+      {
+        type: "text",
+        text: JSON.stringify({
+          path: result.path,
+          mimeType: result.image.mimeType,
+          bytes: result.image.bytes,
+          note: result.note,
+        }),
+      },
+      {
+        type: "image",
+        data: result.image.data,
+        mimeType: result.image.mimeType,
+      },
+    ],
+    isError: false,
   };
 }
 
@@ -837,8 +825,6 @@ export function files(input: FilesConnectionOptions): FilesSurface {
           patchOutputSchema.parse(
             await patch(patchInputSchema.parse(value), context),
           );
-  /** Images the direct `read` tool has shown in this Files surface's run. */
-  let directImages = 0;
   const operations = {
     read: Mycelium.operation({
       replay: "safe",
@@ -911,7 +897,7 @@ export function files(input: FilesConnectionOptions): FilesSurface {
         readInputSchema,
         readOutputSchema,
         input.port.read,
-        presentRead(() => (directImages += 1) <= MAX_EXECUTION_IMAGES),
+        presentRead,
       ),
       readOnlyTool(
         "list",

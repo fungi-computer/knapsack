@@ -1,5 +1,23 @@
 # @fungi.computer/knapsack
 
+## 0.6.6
+
+### Patch Changes
+
+- Changes since 0.6.5:
+
+  - fix(knapsack): send an MCP picture without line breaks in its base64
+  - fix(knapsack): judge an MCP picture by its bytes, not its label
+  - fix(knapsack): show the model the pictures an MCP tool returns
+  - fix(agents): let an Agent look at as many images as it needs
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.6
+  - @fungi.computer/mule@0.4.15
+  - @fungi.computer/mycelium@0.6.37
+
 ## 0.6.5
 
 ### Patch Changes

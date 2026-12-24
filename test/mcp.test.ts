@@ -55,6 +55,31 @@ function fixtureServer() {
     { description: "Always fails.", inputSchema: z.object({}) },
     () => ({ isError: true, content: [{ type: "text", text: "nope" }] }),
   );
+  server.registerTool(
+    "screenshot",
+    {
+      description: "Take pictures.",
+      inputSchema: z.object({ data: z.string(), structured: z.boolean() }),
+    },
+    ({ data, structured }) => {
+      const content = [
+        { type: "text" as const, text: "the page" },
+        {
+          type: "image" as const,
+          mimeType: "image/png",
+          data,
+        },
+        {
+          type: "image" as const,
+          mimeType: "image/svg+xml",
+          data: "PHN2Zy8+",
+        },
+      ];
+      return structured
+        ? { content, structuredContent: { title: "Home" } }
+        : { content };
+    },
+  );
   return { server, calls };
 }
 
@@ -117,6 +142,15 @@ async function call(
   operation: string,
   input: MyceliumJsonValue,
 ): Promise<MyceliumJsonValue> {
+  return (await callShowing(modules, operation, input)).value;
+}
+
+/** The value the guest gets, and the images the model gets beside it. */
+async function callShowing(
+  modules: readonly ModuleRegistration[],
+  operation: string,
+  input: MyceliumJsonValue,
+) {
   let value: MyceliumJsonValue = null;
   const runtime = await Mycelium.make({
     modules,
@@ -144,7 +178,12 @@ async function call(
     );
     const failed = JSON.stringify(events).includes('"isError":true');
     if (failed) throw new Error(`execute failed: ${JSON.stringify(events)}`);
-    return value;
+    const images = events.flatMap((event) =>
+      event.type === "result"
+        ? event.result.content.filter((part) => part.type === "image")
+        : [],
+    );
+    return { value, images };
   } finally {
     await lease.release();
     await runtime.close();
@@ -190,6 +229,81 @@ describe("Knapsack.mcpServers", () => {
         content: [{ type: "text", text: "nope" }],
       });
       expect(calls).toEqual([{ a: 2, b: 3 }, { text: "hi" }]);
+    } finally {
+      await acquired.release();
+    }
+  });
+
+  it("shows the model a tool's pictures and keeps their bytes out of the value", async () => {
+    const { fetch } = fixtureFetch();
+    const acquired = await acquireModules([openServer], fetch);
+    const shoot = (data: string, structured: boolean) =>
+      callShowing(acquired.snapshot.modules, "screenshot", {
+        data,
+        structured,
+      });
+    const png = (characters: number) => "iVBORw0KGgoA".padEnd(characters, "A");
+    const shown = { ref: "img_0", mimeType: "image/png", bytes: 300_000 };
+    const drawing = {
+      type: "image",
+      mimeType: "image/svg+xml",
+      bytes: 6,
+      note: "Not shown: the data is not a PNG, JPEG, GIF or WebP image.",
+    };
+    const picture = {
+      type: "image",
+      mimeType: "image/png",
+      data: png(400_000),
+    };
+    try {
+      expect(await shoot(png(400_000), false)).toEqual({
+        value: {
+          isError: false,
+          content: [
+            { type: "text", text: "the page" },
+            { type: "image", ...shown },
+            drawing,
+          ],
+        },
+        images: [picture],
+      });
+      expect(await shoot(png(400_000), true)).toEqual({
+        value: {
+          isError: false,
+          content: [
+            { type: "text", text: "the page" },
+            { type: "image", ...shown },
+            drawing,
+          ],
+          structuredContent: { title: "Home" },
+        },
+        images: [picture],
+      });
+      // The tool already ran: a picture that does not fit costs only itself.
+      const heavy = await shoot(png(4_000_000), false);
+      expect(heavy.images).toEqual([]);
+      expect(heavy.value).toMatchObject({
+        content: [
+          { type: "text", text: "the page" },
+          { mimeType: "image/png", bytes: 3_000_000 },
+          drawing,
+        ],
+      });
+      expect(JSON.stringify(heavy.value)).toContain("Not shown:");
+      expect(JSON.stringify(heavy.value).length).toBeLessThan(1_000);
+      // The bytes decide: a JPEG labelled as PNG is shown as what it is.
+      const jpeg = "/9j/4AAQSkZJRgABAQAA";
+      const wrapped = `${jpeg.slice(0, 7)}\r\n${jpeg.slice(7)}\n`;
+      for (const data of [jpeg, wrapped])
+        expect((await shoot(data, false)).images).toEqual([
+          { type: "image", mimeType: "image/jpeg", data: jpeg },
+        ]);
+      // An error page or nothing at all would break the chat for good.
+      for (const data of [btoa("<html>Sign in first</html>"), ""]) {
+        const { images, value } = await shoot(data, false);
+        expect(images).toEqual([]);
+        expect(JSON.stringify(value)).toContain("the data is not a PNG");
+      }
     } finally {
       await acquired.release();
     }

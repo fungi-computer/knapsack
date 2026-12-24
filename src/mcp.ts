@@ -1,14 +1,28 @@
-import type { Client, FetchLike, Tool } from "@modelcontextprotocol/client";
+import type {
+  CallToolResult,
+  Client,
+  FetchLike,
+  Tool,
+} from "@modelcontextprotocol/client";
 import {
+  CapabilityFailed,
   Mycelium,
   type CapabilitySource,
+  type InvocationContext,
   type ModuleRegistration,
   type OperationRegistration,
 } from "@fungi.computer/mycelium";
 import { jsonSchemaSubset } from "@fungi.computer/forage/json-schema-subset";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
+import * as Base64 from "effect/encoding/Base64";
 import { z } from "zod";
+
+import {
+  imageSniffBytes,
+  readImageMimeType,
+  sniffImageMimeType,
+} from "./files-read.js";
 
 const maximumServers = 16;
 const maximumTools = 256;
@@ -118,6 +132,65 @@ function toolDescription(tool: Tool, loose: boolean) {
   return described.slice(0, maximumDescription);
 }
 
+type ContentBlock = CallToolResult["content"][number];
+type ImageBlock = Extract<ContentBlock, { type: "image" }>;
+
+/** Base64 text that holds the bytes a picture is recognised by. */
+const sniffCharacters = Math.ceil(imageSniffBytes / 3) * 4;
+
+/** The type the bytes themselves say; a server's label may be wrong. */
+function pictureType(data: string) {
+  const head = Result.getOrUndefined(
+    Base64.decode(data.slice(0, sniffCharacters)),
+  );
+  return readImageMimeType.safeParse(
+    head === undefined ? undefined : sniffImageMimeType(head),
+  ).data;
+}
+
+/**
+ * Show one picture to the model beside the value and keep a short reference in
+ * its place: as text, its bytes are costly and nobody can see them. The tool
+ * has already run, so a picture that cannot be shown costs only itself.
+ */
+function showImage(
+  block: ImageBlock,
+  tool: string,
+  images: InvocationContext["images"],
+) {
+  // Some servers wrap base64 into lines, which not every provider accepts.
+  const data = block.data.replace(/\s+/gu, "");
+  const bytes = Math.floor((data.replace(/=+$/u, "").length * 3) / 4);
+  // A model provider refuses a request with a mislabelled or unreadable picture,
+  // and the saved chat would send it again every time.
+  const mimeType = pictureType(data);
+  if (mimeType === undefined)
+    return {
+      type: block.type,
+      mimeType: block.mimeType,
+      bytes,
+      note: "Not shown: the data is not a PNG, JPEG, GIF or WebP image.",
+    };
+  const reference = { type: block.type, mimeType, bytes };
+  if (images === undefined)
+    return { ...reference, note: "Not shown: images need execute." };
+  try {
+    const ref = images.push({
+      data,
+      mimeType,
+      path: tool,
+      bytes,
+    });
+    return { ...reference, ref };
+  } catch (cause) {
+    if (!(cause instanceof CapabilityFailed)) throw cause;
+    return {
+      ...reference,
+      note: "Not shown: too large for this execute call. Ask the tool for a smaller image, or for fewer in one call.",
+    };
+  }
+}
+
 type Connected = Readonly<{
   module: ModuleRegistration;
   version: string;
@@ -147,14 +220,22 @@ function project(
           { name: tool.name, arguments: args },
           { signal: context.signal },
         );
-        // MCP's own result shape: structured data when the server sends it,
-        // otherwise the content blocks with the error flag.
-        if (result.isError !== true && result.structuredContent !== undefined)
+        const isError = result.isError === true;
+        const hasImages = result.content.some(({ type }) => type === "image");
+        // MCP's own result shape: structured data when the server sends only
+        // that, otherwise the content blocks with the error flag.
+        if (!isError && !hasImages && result.structuredContent !== undefined)
           return jsonValueSchema.parse(result.structuredContent);
-        return jsonValueSchema.parse({
-          isError: result.isError === true,
-          content: result.content,
-        });
+        const content = result.content.map((block) =>
+          block.type === "image"
+            ? showImage(block, tool.name, context.images)
+            : block,
+        );
+        return jsonValueSchema.parse(
+          hasImages && result.structuredContent !== undefined
+            ? { isError, content, structuredContent: result.structuredContent }
+            : { isError, content },
+        );
       },
     });
   }
@@ -162,7 +243,7 @@ function project(
     id: server.id,
     name: server.name,
     namespace,
-    description: `MCP server "${server.name}" at ${server.url.origin}: tools it advertises.`,
+    description: `MCP server "${server.name}" at ${server.url.origin}: tools it advertises. A result with pictures shows them to you and returns {isError, content, structuredContent}; without pictures, structured data comes back alone.`,
     operations,
   });
 }

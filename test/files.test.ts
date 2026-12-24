@@ -903,13 +903,13 @@ it("recognises only full image signatures", () => {
   ).toBe("image/webp");
 });
 
-it("stops showing images from the direct read tool after the per-run limit", async () => {
+it("shows every image the direct read tool opens in one run", async () => {
   const read = Knapsack.files({ port: imagePort() }).tools.find(
     (tool) => tool.descriptor.name === "read",
   );
   if (read === undefined) throw new Error("Missing read tool");
   const results = [];
-  for (let index = 0; index < 9; index += 1) {
+  for (let index = 0; index < 40; index += 1) {
     const prepared = await Effect.runPromise(
       read.prepare({
         type: "toolCall",
@@ -924,7 +924,8 @@ it("stops showing images from the direct read tool after the per-run limit", asy
     if (part?.type !== "result") throw new Error("Expected result");
     results.push(part.result);
   }
-  expect(results.slice(0, 8).every(({ isError }) => !isError)).toBe(true);
-  expect(results[8]?.isError).toBe(true);
-  expect(JSON.stringify(results[8])).toContain("Image limit reached");
+  for (const { content, isError } of results) {
+    expect(isError).toBe(false);
+    expect(content.at(-1)).toMatchObject({ type: "image" });
+  }
 });
