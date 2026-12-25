@@ -92,11 +92,15 @@ export type UiHost = Readonly<{
   ) => Effect.Effect<BrowserSettlementResult, UiHostError>;
 }>;
 
+function hasSideEffects(request: BrowserRequest): boolean {
+  return (
+    request.type === "execute" ||
+    (request.type === "form" && request.input.operation !== "list")
+  );
+}
+
 function disconnected(request: PendingRequest): UiHostError {
-  return (request.expected === "execute" ||
-    (request.request.type === "form" &&
-      request.request.input.operation !== "list")) &&
-    request.phase === "claimed"
+  return hasSideEffects(request.request) && request.phase === "claimed"
     ? new UiHostError(
         "browser_execution_indeterminate",
         "The browser disconnected after execution dispatch",
@@ -105,6 +109,13 @@ function disconnected(request: PendingRequest): UiHostError {
         "browser_disconnected",
         "The connected browser disconnected before returning a result",
       );
+}
+
+function executionClaimEnded(): UiHostError {
+  return new UiHostError(
+    "browser_execution_indeterminate",
+    "The browser did not confirm the action before its execution claim ended. Check the window before trying again.",
+  );
 }
 
 function activeClaimResult(
@@ -167,7 +178,7 @@ export function make(options: UiHostOptions = {}): Effect.Effect<UiHost> {
         pending?.phase === "claimed" &&
         pending.claim?.connectionId === connection.id
       ) {
-        if (connections.size > 0) {
+        if (connections.size > 0 && !hasSideEffects(pending.request)) {
           pending = { ...pending, phase: "queued", claim: undefined };
           reoffer = {
             requestId: pending.requestId,
@@ -367,6 +378,11 @@ export function make(options: UiHostOptions = {}): Effect.Effect<UiHost> {
               );
               if (active !== undefined) return active;
 
+              if (owned.phase === "claimed" && hasSideEffects(owned.request)) {
+                pending = undefined;
+                return { status: "indeterminate", owned } as const;
+              }
+
               if (!connections.has(claimed.connectionId))
                 return { status: "skipped" } as const;
               const lease: BrowserClaimLease = {
@@ -378,7 +394,13 @@ export function make(options: UiHostOptions = {}): Effect.Effect<UiHost> {
               pending = { ...owned, phase: "claimed", claim: lease };
               return { status: "claimed", claimId: lease.claimId } as const;
             },
-            Effect.succeed,
+            (transition): Effect.Effect<BrowserClaimResult> =>
+              transition.status === "indeterminate"
+                ? Deferred.fail(
+                    transition.owned.result,
+                    executionClaimEnded(),
+                  ).pipe(Effect.as({ status: "skipped" } as const))
+                : Effect.succeed(transition),
           ),
         ),
       );
@@ -403,8 +425,16 @@ export function make(options: UiHostOptions = {}): Effect.Effect<UiHost> {
                 return { status: "ignored" } as const;
               const now = Date.now();
               if (!ownsLiveClaim(owned, envelope.claimId, now)) {
-                if (hasExpiredClaim(owned.claim, now))
+                if (hasExpiredClaim(owned.claim, now)) {
+                  if (
+                    owned.phase === "claimed" &&
+                    hasSideEffects(owned.request)
+                  ) {
+                    pending = undefined;
+                    return { status: "indeterminate", owned } as const;
+                  }
                   pending = { ...owned, phase: "queued", claim: undefined };
+                }
                 return { status: "ignored" } as const;
               }
               pending = undefined;
@@ -418,6 +448,11 @@ export function make(options: UiHostOptions = {}): Effect.Effect<UiHost> {
               return { status: "accepted", owned } as const;
             },
             (settlement) => {
+              if (settlement.status === "indeterminate")
+                return Deferred.fail(
+                  settlement.owned.result,
+                  executionClaimEnded(),
+                ).pipe(Effect.as({ status: "ignored" } as const));
               if (settlement.status === "ignored")
                 return Effect.succeed({ status: "ignored" } as const);
               if (settlement.status === "mismatch")

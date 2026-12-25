@@ -1,5 +1,22 @@
 # @fungi.computer/knapsack
 
+## 0.6.8
+
+### Patch Changes
+
+- Changes since 0.6.7:
+
+  - fix(deps): update undici, the MCP server, Wrangler, semver and smol-toml
+  - fix(ui): fence claimed actions and qualify project file opening
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.51.0
+  - @fungi.computer/mule@0.6.0
+  - @fungi.computer/mycelium@0.6.39
+  - @fungi.computer/forage@0.9.1
+
 ## 0.6.7
 
 ### Patch Changes
