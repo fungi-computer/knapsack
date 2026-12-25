@@ -221,8 +221,7 @@ Knapsack's package license is [MIT](LICENSE). The retained Codex patch grammar
 in `src/patch-grammar.ts` carries its existing
 [Apache-2.0 license](LICENSE.codex), which is included in the tarball. Keep host
 authority separate from connection projection and run the package and
-packed-consumer checks before proposing a change. Publication is a separate
-release decision.
+packed-consumer checks before proposing a change.
 
 ### Agent form tools
 

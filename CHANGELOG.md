@@ -1,5 +1,26 @@
 # @fungi.computer/knapsack
 
+## 0.6.9
+
+### Patch Changes
+
+- Changes since 0.6.8:
+
+  - fix(knapsack): drop a release process note from the README
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.52.0
+  - @fungi.computer/cairn@0.1.3
+  - @fungi.computer/forage@0.10.0
+  - @fungi.computer/mule@0.7.0
+  - @fungi.computer/mycelium@0.6.40
+  - @fungi.computer/whistle@0.7.1
+
 ## 0.6.8
 
 ### Patch Changes
