@@ -1,6 +1,6 @@
 import { AppOpenController } from "@fungi.computer/agar/host";
 import { appOpenCommands } from "@fungi.computer/agar/app-open-commands";
-import type { AppOpenInput } from "@fungi.computer/agar/apps";
+import type { AttributedAppOpen } from "@fungi.computer/agar/apps";
 import * as Scheduler from "effect/Scheduler";
 import type { MuleTool, ToolCall } from "@fungi.computer/mule/effect";
 import {
@@ -1493,7 +1493,7 @@ it("offers host App opening tools through the existing browser permission module
 });
 
 it("Agent App opening tools use the claimed execute door and preserve Agent origin", async () => {
-  const opened: AppOpenInput[] = [];
+  const opened: AttributedAppOpen[] = [];
   const whistle = createWhistle();
   whistle.contribute(
     appOpenCommands(
@@ -1553,11 +1553,13 @@ it("Agent App opening tools use the claimed execute door and preserve Agent orig
       {
         appId: "inkcap",
         origin: "agent",
+        askedBy: "agent",
         intent: { kind: "navigate", params: [] },
       },
       {
         role: "files",
         origin: "agent",
+        askedBy: "agent",
         intent: {
           kind: "navigate",
           params: [{ key: "path", value: "/notes/README.md" }],
