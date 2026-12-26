@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/knapsack",
-  "version": "0.6.9",
+  "version": "0.6.10",
   "author": "Levi <levi@technomancy.dev>",
   "description": "Agent tool connections projected into Mycelium capability sources",
   "type": "module",
@@ -65,7 +65,7 @@
     "effect": "4.0.2",
     "ignore": "7.0.6",
     "zod": "4.4.3",
-    "@fungi.computer/agar": "0.52.0"
+    "@fungi.computer/agar": "0.53.0"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.6.1",
