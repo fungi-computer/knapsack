@@ -196,6 +196,43 @@ readonly reason: McpServerUnavailableReason;
 
 ## Type Aliases
 
+### NamedComputer
+
+```ts
+type NamedComputer = Readonly<{
+  name: string;
+  computerId: string;
+}>;
+```
+
+What selection reads of one attached Computer.
+
+---
+
+### ComputerSelection
+
+```ts
+type ComputerSelection<Computer> =
+  | Readonly<{
+      kind: "selected";
+      computer: Computer;
+    }>
+  | Readonly<{
+      kind: "refused";
+      reason: string;
+    }>;
+```
+
+The one Computer meant, or a refusal written for the Agent to act on.
+
+#### Type Parameters
+
+| Type Parameter                                         |
+| ------------------------------------------------------ |
+| `Computer` _extends_ [`NamedComputer`](#namedcomputer) |
+
+---
+
 ### FilesEditErrorReason
 
 ```ts
@@ -681,6 +718,39 @@ const Knapsack: Readonly<{
 Agent tool connections available for composition through Mycelium.
 
 ## Functions
+
+### selectComputer()
+
+```ts
+function selectComputer<Computer>(
+  computers,
+  given,
+): ComputerSelection<Computer>;
+```
+
+Find the attached Computer an Agent means. An Agent is shown a Computer as its
+name (`tidal-web`), its spelling in execute code (`tidal_web`) and its id, so
+every tool that takes a Computer accepts all three. This selects only among the
+given Computers and grants nothing.
+
+#### Type Parameters
+
+| Type Parameter                                                                     |
+| ---------------------------------------------------------------------------------- |
+| `Computer` _extends_ `Readonly`\<\{ `name`: `string`; `computerId`: `string`; \}\> |
+
+#### Parameters
+
+| Parameter   | Type                  |
+| ----------- | --------------------- |
+| `computers` | readonly `Computer`[] |
+| `given`     | `string`              |
+
+#### Returns
+
+[`ComputerSelection`](#computerselection)\<`Computer`\>
+
+---
 
 ### edit()
 

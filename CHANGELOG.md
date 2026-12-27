@@ -1,5 +1,19 @@
 # @fungi.computer/knapsack
 
+## 0.6.14
+
+### Patch Changes
+
+- Changes since 0.6.13:
+
+  - fix(knapsack): list the Computer name file in the packed contents
+  - fix: accept a Computer by any name an Agent is shown
+
+- Updated dependencies
+  - @fungi.computer/agar@0.55.0
+  - @fungi.computer/forage@0.10.1
+  - @fungi.computer/mycelium@0.6.41
+
 ## 0.6.13
 
 ### Patch Changes

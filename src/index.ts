@@ -312,6 +312,12 @@ export const Knapsack = Object.freeze({
 export type { UiConnection, UiConnectionOptions } from "./ui.js";
 
 export {
+  selectComputer,
+  type ComputerSelection,
+  type NamedComputer,
+} from "./computer-selection.js";
+
+export {
   McpServerUnavailableError,
   type McpServerConnection,
   type McpServerUnavailableReason,
