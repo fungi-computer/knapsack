@@ -1,5 +1,16 @@
 # @fungi.computer/knapsack
 
+## 0.6.22
+
+### Patch Changes
+
+- Changes since 0.6.21:
+
+  - fix(grove): never guess which Computer a chat download reads
+
+- Updated dependencies
+  - @fungi.computer/agar@0.59.2
+
 ## 0.6.21
 
 ### Patch Changes

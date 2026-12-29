@@ -843,6 +843,10 @@ function presentReadForGuest(
         bytes: number;
         shrunk?: string;
       };
+      file?: {
+        computerId: string;
+        path: string;
+      };
       note?: "last saved copy; the Computer could not be asked";
     };
 ```
@@ -901,9 +905,26 @@ execution's image collector (the `images.view` path) and the value is a caption.
      bytes: number;
      shrunk?: string;
   };
+  file?: {
+     computerId: string;
+     path: string;
+  };
   note?: "last saved copy; the Computer could not be asked";
 }
 ```
+
+| Name              | Type                                                               | Default value         | Description                                          |
+| ----------------- | ------------------------------------------------------------------ | --------------------- | ---------------------------------------------------- |
+| `path`            | `string`                                                           | `pathSchema`          | -                                                    |
+| `image`           | `object`                                                           | -                     | -                                                    |
+| `image.ref`       | `string`                                                           | -                     | -                                                    |
+| `image.mimeType`  | `"image/png"` \| `"image/jpeg"` \| `"image/gif"` \| `"image/webp"` | `readImageMimeType`   | -                                                    |
+| `image.bytes`     | `number`                                                           | -                     | -                                                    |
+| `image.shrunk?`   | `string`                                                           | `shrunkSchema`        | -                                                    |
+| `file?`           | `object`                                                           | -                     | Which Computer's file this is, where the host knows. |
+| `file.computerId` | `string`                                                           | -                     | -                                                    |
+| `file.path`       | `string`                                                           | -                     | -                                                    |
+| `note?`           | `"last saved copy; the Computer could not be asked"`               | `savedCopyNoteSchema` | -                                                    |
 
 ## References
 

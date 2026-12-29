@@ -808,6 +808,7 @@ export function presentReadForGuest(
   return {
     path: result.path,
     image: { ref, ...caption },
+    ...(result.file !== undefined && { file: result.file }),
     ...(result.note !== undefined && { note: result.note }),
   };
 }

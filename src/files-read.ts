@@ -169,6 +169,8 @@ export const readImageCaptionSchema = z.lazy(() =>
       bytes: z.number().int().min(1).max(maximumImageBytes),
       shrunk: shrunkSchema,
     }),
+    /** Which Computer's file this is, where the host knows. */
+    file: fileIdentitySchema.exactOptional(),
     note: savedCopyNoteSchema,
   }),
 );

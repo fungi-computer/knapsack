@@ -934,6 +934,19 @@ function imagePort(): FilesPort {
   };
 }
 
+it("names the Computer an image was read from in its caption", async () => {
+  const file = { computerId: "computer-a", path: "/workspace/shot.png" };
+  const port: FilesPort = {
+    ...imagePort(),
+    read: async (input, context) => ({
+      ...(await imagePort().read(input, context)),
+      file,
+    }),
+  };
+  const { content } = await executeAll(port, "read", { path: "shot.png" });
+  expect(JSON.stringify(content[0])).toContain("computer-a");
+});
+
 it("shows an image read inside execute through the image collector, never as base64 in the value", async () => {
   const { content, isError } = await executeAll(imagePort(), "read", {
     path: "shot.png",

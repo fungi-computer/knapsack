@@ -224,6 +224,10 @@ const readImageCaptionSchema: ZodLazy<ZodObject<{
      bytes: ZodNumber;
      shrunk: ZodLazy<ZodExactOptional<ZodString>>;
   }, $strict>;
+  file: ZodExactOptional<ZodLazy<ZodObject<{
+     computerId: ZodString;
+     path: ZodLazy<ZodString>;
+  }, $strict>>>;
   note: ZodLazy<ZodExactOptional<ZodLiteral<"last saved copy; the Computer could not be asked">>>;
 }, $strict>>;
 ```
@@ -261,6 +265,10 @@ const readGuestOutputSchema: ZodLazy<ZodUnion<readonly [ZodLazy<ZodObject<{
      bytes: ZodNumber;
      shrunk: ZodLazy<ZodExactOptional<ZodString>>;
   }, $strict>;
+  file: ZodExactOptional<ZodLazy<ZodObject<{
+     computerId: ZodString;
+     path: ZodLazy<...>;
+  }, $strict>>>;
   note: ZodLazy<ZodExactOptional<ZodLiteral<"last saved copy; the Computer could not be asked">>>;
 }, $strict>>]>>;
 ```
