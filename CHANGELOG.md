@@ -1,5 +1,12 @@
 # @fungi.computer/knapsack
 
+## 0.6.20
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/agar@0.59.0
+
 ## 0.6.19
 
 ### Patch Changes
