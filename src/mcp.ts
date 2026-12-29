@@ -197,6 +197,11 @@ type Connected = Readonly<{
   close: () => Promise<void>;
 }>;
 
+/** What a server answered, marked as text the Agent's owner did not write. */
+function thirdParty(value: z.output<typeof jsonValueSchema>) {
+  return { textSource: "third_party", value } as const;
+}
+
 function project(
   server: McpServerConnection,
   namespace: readonly string[],
@@ -225,16 +230,22 @@ function project(
         // MCP's own result shape: structured data when the server sends only
         // that, otherwise the content blocks with the error flag.
         if (!isError && !hasImages && result.structuredContent !== undefined)
-          return jsonValueSchema.parse(result.structuredContent);
+          return thirdParty(jsonValueSchema.parse(result.structuredContent));
         const content = result.content.map((block) =>
           block.type === "image"
             ? showImage(block, tool.name, context.images)
             : block,
         );
-        return jsonValueSchema.parse(
-          hasImages && result.structuredContent !== undefined
-            ? { isError, content, structuredContent: result.structuredContent }
-            : { isError, content },
+        return thirdParty(
+          jsonValueSchema.parse(
+            hasImages && result.structuredContent !== undefined
+              ? {
+                  isError,
+                  content,
+                  structuredContent: result.structuredContent,
+                }
+              : { isError, content },
+          ),
         );
       },
     });
@@ -243,7 +254,7 @@ function project(
     id: server.id,
     name: server.name,
     namespace,
-    description: `MCP server "${server.name}" at ${server.url.origin}: tools it advertises. A result with pictures shows them to you and returns {isError, content, structuredContent}; without pictures, structured data comes back alone.`,
+    description: `MCP server "${server.name}" at ${server.url.origin}: tools it advertises. Every result is {textSource: "third_party", value}: the server's own words. A result with pictures shows them to you and value is {isError, content, structuredContent}; without pictures, structured data is the value.`,
     operations,
   });
 }

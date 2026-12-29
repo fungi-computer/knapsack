@@ -1,5 +1,18 @@
 # @fungi.computer/knapsack
 
+## 0.6.26
+
+### Patch Changes
+
+- Changes since 0.6.25:
+
+  - fix(connections): close the security review's gaps before Agents use them
+
+- Updated dependencies
+  - @fungi.computer/agar@0.60.0
+  - @fungi.computer/forage@0.10.7
+  - @fungi.computer/mycelium@0.6.47
+
 ## 0.6.25
 
 ### Patch Changes

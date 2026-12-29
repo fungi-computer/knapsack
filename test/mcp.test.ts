@@ -190,6 +190,12 @@ async function callShowing(
   }
 }
 
+/** Every MCP result says the server wrote it. */
+const outside = <Value>(value: Value) => ({
+  textSource: "third_party",
+  value,
+});
+
 describe("Knapsack.mcpServers", () => {
   it("lists a no-auth server's tools and calls them from codemode", async () => {
     const { fetch, calls } = fixtureFetch();
@@ -215,19 +221,23 @@ describe("Knapsack.mcpServers", () => {
       }
 
       const sum = await call(acquired.snapshot.modules, "add", { a: 2, b: 3 });
-      expect(sum).toEqual({ sum: 5 });
+      expect(sum).toEqual(outside({ sum: 5 }));
       const note = await call(acquired.snapshot.modules, "create_note", {
         text: "hi",
       });
-      expect(note).toEqual({
-        isError: false,
-        content: [{ type: "text", text: "saved hi" }],
-      });
+      expect(note).toEqual(
+        outside({
+          isError: false,
+          content: [{ type: "text", text: "saved hi" }],
+        }),
+      );
       const failed = await call(acquired.snapshot.modules, "fail", {});
-      expect(failed).toEqual({
-        isError: true,
-        content: [{ type: "text", text: "nope" }],
-      });
+      expect(failed).toEqual(
+        outside({
+          isError: true,
+          content: [{ type: "text", text: "nope" }],
+        }),
+      );
       expect(calls).toEqual([{ a: 2, b: 3 }, { text: "hi" }]);
     } finally {
       await acquired.release();
@@ -257,18 +267,18 @@ describe("Knapsack.mcpServers", () => {
     };
     try {
       expect(await shoot(png(400_000), false)).toEqual({
-        value: {
+        value: outside({
           isError: false,
           content: [
             { type: "text", text: "the page" },
             { type: "image", ...shown },
             drawing,
           ],
-        },
+        }),
         images: [picture],
       });
       expect(await shoot(png(400_000), true)).toEqual({
-        value: {
+        value: outside({
           isError: false,
           content: [
             { type: "text", text: "the page" },
@@ -276,19 +286,21 @@ describe("Knapsack.mcpServers", () => {
             drawing,
           ],
           structuredContent: { title: "Home" },
-        },
+        }),
         images: [picture],
       });
       // The tool already ran: a picture that does not fit costs only itself.
       const heavy = await shoot(png(4_000_000), false);
       expect(heavy.images).toEqual([]);
-      expect(heavy.value).toMatchObject({
-        content: [
-          { type: "text", text: "the page" },
-          { mimeType: "image/png", bytes: 3_000_000 },
-          drawing,
-        ],
-      });
+      expect(heavy.value).toMatchObject(
+        outside({
+          content: [
+            { type: "text", text: "the page" },
+            { mimeType: "image/png", bytes: 3_000_000 },
+            drawing,
+          ],
+        }),
+      );
       expect(JSON.stringify(heavy.value)).toContain("Not shown:");
       expect(JSON.stringify(heavy.value).length).toBeLessThan(1_000);
       // The bytes decide: a JPEG labelled as PNG is shown as what it is.
@@ -346,7 +358,7 @@ describe("Knapsack.mcpServers", () => {
       expect(JSON.stringify(admitted.snapshot)).not.toContain(token);
       expect(
         await call(admitted.snapshot.modules, "add", { a: 1, b: 1 }),
-      ).toEqual({ sum: 2 });
+      ).toEqual(outside({ sum: 2 }));
     } finally {
       await admitted.release();
     }
