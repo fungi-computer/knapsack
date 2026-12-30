@@ -1,5 +1,13 @@
 # @fungi.computer/knapsack
 
+## 0.6.28
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/mule@0.7.2
+  - @fungi.computer/mycelium@0.6.49
+
 ## 0.6.27
 
 ### Patch Changes
