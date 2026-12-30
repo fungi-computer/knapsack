@@ -1,5 +1,14 @@
 # @fungi.computer/knapsack
 
+## 0.6.30
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/agar@0.61.2
+  - @fungi.computer/forage@0.10.9
+  - @fungi.computer/mycelium@0.6.51
+
 ## 0.6.29
 
 ### Patch Changes
