@@ -174,6 +174,15 @@ export type FilesPort = Readonly<{
     input: z.output<typeof readInputSchema>,
     context: InvocationContext,
   ) => Promise<z.output<typeof readOutputSchema>>;
+  /**
+   * Host-only read of an ordinary file without following links at or below
+   * the captured root. Links and non-files reject with code ELOOP.
+   * Omission supplies no authority for a no-follow read.
+   */
+  readUnlinked?: (
+    input: z.output<typeof readInputSchema>,
+    context: InvocationContext,
+  ) => Promise<z.output<typeof readOutputSchema>>;
   /** List one directory level under the admitted root. */
   list: (
     input: z.output<typeof listInputSchema>,

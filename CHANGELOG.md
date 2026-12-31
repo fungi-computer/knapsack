@@ -1,5 +1,13 @@
 # @fungi.computer/knapsack
 
+## 0.7.0
+
+### Minor Changes
+
+- Changes since 0.6.32:
+
+  - feat(spore): load ordinary Agent notes from local Home
+
 ## 0.6.32
 
 ### Patch Changes

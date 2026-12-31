@@ -285,6 +285,7 @@ type FilesPort = Readonly<{
   maximumEditBytes?: number;
   patch?: FilesPatch;
   read: (input, context) => Promise<z.output<typeof readOutputSchema>>;
+  readUnlinked?: (input, context) => Promise<z.output<typeof readOutputSchema>>;
   list: (input, context) => Promise<z.output<typeof searchOutputSchema>>;
   glob: (input, context) => Promise<z.output<typeof searchOutputSchema>>;
   grep: (input, context) => Promise<z.output<typeof searchOutputSchema>>;
