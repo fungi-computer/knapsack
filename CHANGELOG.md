@@ -1,5 +1,13 @@
 # @fungi.computer/knapsack
 
+## 0.7.15
+
+### Patch Changes
+
+- @fungi.computer/agar@0.69.4
+  - @fungi.computer/forage@0.10.15
+  - @fungi.computer/mycelium@0.6.59
+
 ## 0.7.14
 
 ### Patch Changes
