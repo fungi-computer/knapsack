@@ -88,7 +88,7 @@ const fileIdentitySchema = z.lazy(() =>
     ),
   }),
 );
-/** What a read says when its host could not ask the running Computer. */
+/** Released wire literal for a saved copy; human wording belongs to Files presentation. */
 export const savedCopyNote =
   "last saved copy; the Computer could not be asked" as const;
 const savedCopyNoteSchema = z.lazy(() =>

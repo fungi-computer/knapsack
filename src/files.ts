@@ -36,7 +36,9 @@ const defaultSearchResults = 100;
 const maximumFoundLineCharacters = 500;
 /** Unsearched files named in one search result. */
 export const maximumSkippedPaths = 10;
-const readDescription = `Read one bounded UTF-8 file page, or a whole png, jpeg, gif or webp image returned as an image you can look at (sent at most ${String(maximumImageBytes / 1_024)} KiB; the host may shrink it, says so with the original size, and refuses an image it cannot read or fit).`;
+const savedCopyMessage =
+  "Last saved copy: the Computer couldn't provide its latest files. Try reading it again.";
+const readDescription = `Read one bounded UTF-8 file page, or a whole png, jpeg, gif or webp image returned as an image you can look at (sent at most ${String(maximumImageBytes / 1_024)} KiB; the host may shrink it, says so with the original size, and refuses an image it cannot read or fit). A saved-copy note means: ${savedCopyMessage}`;
 const maximumUnifiedPatchBytes = 65_536;
 /** Characters of the readable diff; a changed line can be the whole file. */
 const maximumDiffCharacters = 65_536;
@@ -830,9 +832,15 @@ export function presentReadForGuest(
 function presentRead(
   result: z.output<typeof readOutputSchema>,
 ): Pick<MuleToolResult, "content" | "isError"> {
+  // Keep the JSON's released literal intact for MCP readers too. The extra
+  // text is presentation, not a second value of the Files wire contract.
+  const notice =
+    result.note === undefined
+      ? []
+      : [{ type: "text" as const, text: savedCopyMessage }];
   if (!("image" in result))
     return {
-      content: [{ type: "text", text: JSON.stringify(result) }],
+      content: [{ type: "text", text: JSON.stringify(result) }, ...notice],
       isError: false,
     };
   return {
@@ -852,6 +860,7 @@ function presentRead(
         data: result.image.data,
         mimeType: result.image.mimeType,
       },
+      ...notice,
     ],
     isError: false,
   };

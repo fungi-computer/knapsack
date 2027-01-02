@@ -1,5 +1,19 @@
 # @fungi.computer/knapsack
 
+## 0.7.16
+
+### Patch Changes
+
+- Changes since 0.7.15:
+
+  - fix(files): keep saved-copy wording out of the wire contract
+  - fix(files): explain saved copies and refused publication plainly
+
+- Updated dependencies
+  - @fungi.computer/agar@0.70.0
+  - @fungi.computer/forage@0.10.16
+  - @fungi.computer/mycelium@0.6.60
+
 ## 0.7.15
 
 ### Patch Changes

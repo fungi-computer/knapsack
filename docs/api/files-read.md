@@ -124,7 +124,8 @@ Canonical bounded Files read request and result, shared with display consumers.
 const savedCopyNote: "last saved copy; the Computer could not be asked";
 ```
 
-What a read says when its host could not ask the running Computer.
+Released wire literal for a saved copy; human wording belongs to Files
+presentation.
 
 ---
 

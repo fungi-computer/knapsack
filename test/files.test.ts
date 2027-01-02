@@ -989,6 +989,8 @@ it("tells the Agent an image was shrunk, from which size, in every form", async 
 });
 
 it("shows the Agent that a read is only the last saved copy, in every form", async () => {
+  const message =
+    "Last saved copy: the Computer couldn't provide its latest files. Try reading it again.";
   const page = memoryPort("old").port;
   const image = imagePort();
   for (const port of [page, image]) {
@@ -1003,6 +1005,23 @@ it("shows the Agent that a read is only the last saved copy, in every form", asy
     expect(JSON.stringify(content)).toContain(savedCopyNote);
     const direct = await directResult(old, "read", { path: "shot.png" });
     expect(JSON.stringify(direct)).toContain(savedCopyNote);
+    expect(direct.content).toContainEqual({ type: "text", text: message });
+    const surface = Knapsack.files({ port: old });
+    const read = surface.tools.find((tool) => tool.descriptor.name === "read");
+    expect(read?.descriptor.description).toContain(message);
+    const runtime = await Mycelium.make({
+      modules: [surface.module],
+      sandbox: directSandbox(() => Promise.resolve(null)),
+    });
+    const lease = await runtime.acquire();
+    try {
+      expect(
+        lease.catalog.describe({ path: "files.read" }).description,
+      ).toContain(message);
+    } finally {
+      await lease.release();
+      await runtime.close();
+    }
   }
 });
 
